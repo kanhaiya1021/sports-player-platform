@@ -9,10 +9,56 @@ if (!defined('ABSPATH')) {
 
 get_header();
 
-$positions = ['Point Guard', 'Shooting Guard', 'Small Forward', 'Power Forward', 'Center', 'Guard', 'Forward'];
-$sports    = ['Basketball'];
-
 global $wpdb;
+
+// --- Dynamic sports list from published player meta ---
+$sports_raw = get_transient('spp_dir_sports');
+if (false === $sports_raw) {
+    $sports_raw = $wpdb->get_col(
+        "SELECT DISTINCT meta_value FROM {$wpdb->postmeta} pm
+         INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+         WHERE pm.meta_key = 'sport' AND meta_value != ''
+           AND p.post_type = 'player' AND p.post_status = 'publish'
+         ORDER BY meta_value ASC"
+    ) ?: [];
+    set_transient('spp_dir_sports', $sports_raw, 30 * MINUTE_IN_SECONDS);
+}
+$sports = array_map('sanitize_text_field', $sports_raw);
+
+// --- Dynamic positions list from published player meta ---
+$positions_raw = get_transient('spp_dir_positions');
+if (false === $positions_raw) {
+    $positions_raw = $wpdb->get_col(
+        "SELECT DISTINCT meta_value FROM {$wpdb->postmeta} pm
+         INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+         WHERE pm.meta_key = 'playing_position' AND meta_value != ''
+           AND p.post_type = 'player' AND p.post_status = 'publish'
+         ORDER BY meta_value ASC"
+    ) ?: [];
+    set_transient('spp_dir_positions', $positions_raw, 30 * MINUTE_IN_SECONDS);
+}
+$positions = array_map('sanitize_text_field', $positions_raw);
+
+// --- Dynamic graduation year range ---
+$grad_year_range = get_transient('spp_dir_grad_years');
+if (false === $grad_year_range) {
+    $row = $wpdb->get_row(
+        "SELECT MIN(CAST(meta_value AS UNSIGNED)) AS min_year,
+                MAX(CAST(meta_value AS UNSIGNED)) AS max_year
+         FROM {$wpdb->postmeta} pm
+         INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+         WHERE pm.meta_key = 'graduation_year'
+           AND meta_value REGEXP '^[0-9]{4}$'
+           AND p.post_type = 'player' AND p.post_status = 'publish'"
+    );
+    $grad_year_range = [
+        'min' => max(2020, (int) ($row->min_year ?? idate('Y'))),
+        'max' => min(2040, (int) ($row->max_year ?? idate('Y') + 6)),
+    ];
+    set_transient('spp_dir_grad_years', $grad_year_range, 30 * MINUTE_IN_SECONDS);
+}
+
+// --- Ranking categories ---
 $ranking_categories = get_transient('spp_ranking_categories_active');
 if (false === $ranking_categories) {
     $ranking_categories = $wpdb->get_results(
@@ -22,12 +68,14 @@ if (false === $ranking_categories) {
 }
 
 $initial_query = new WP_Query([
-    'post_type'      => 'player',
-    'post_status'    => 'publish',
-    'posts_per_page' => 12,
-    'paged'          => max(1, get_query_var('paged')),
-    'orderby'        => 'date',
-    'order'          => 'DESC',
+    'post_type'              => 'player',
+    'post_status'            => 'publish',
+    'has_password'           => false,
+    'posts_per_page'         => 12,
+    'paged'                  => max(1, get_query_var('paged')),
+    'orderby'                => 'date',
+    'order'                  => 'DESC',
+    'update_post_term_cache' => false,
 ]);
 ?>
 <main class="spp-public-wrap spp-archive-wrap">
@@ -69,7 +117,7 @@ $initial_query = new WP_Query([
                     <label for="spp_dir_grad_year"><?php esc_html_e('Graduation Year', 'sports-player-platform'); ?></label>
                     <select id="spp_dir_grad_year" name="grad_year" class="spp-filter-grad-year">
                         <option value=""><?php esc_html_e('All Years', 'sports-player-platform'); ?></option>
-                        <?php for ($year = 2024; $year <= 2027; $year++): ?>
+                        <?php for ($year = (int) $grad_year_range['min']; $year <= (int) $grad_year_range['max']; $year++): ?>
                             <option value="<?php echo esc_attr($year); ?>"><?php echo esc_html($year); ?></option>
                         <?php endfor; ?>
                     </select>

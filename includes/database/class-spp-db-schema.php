@@ -107,6 +107,8 @@ plan_details longtext,
 payment_method varchar(50),
 transaction_id varchar(255),
 billing_event_at bigint(20) unsigned NOT NULL DEFAULT 0,
+messages_month char(7) NOT NULL DEFAULT '',
+messages_sent_month int unsigned NOT NULL DEFAULT 0,
 UNIQUE KEY gateway_subscription (payment_method,transaction_id(140)),
 created_at timestamp DEFAULT CURRENT_TIMESTAMP,
 updated_at timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -137,7 +139,8 @@ last_message_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
 PRIMARY KEY  (thread_id),
 UNIQUE KEY legacy_conversation_idx (legacy_conversation_id),
 KEY user1_last_message_idx (user1_id,last_message_at),
-KEY user2_last_message_idx (user2_id,last_message_at)
+KEY user2_last_message_idx (user2_id,last_message_at),
+KEY participant_idx (user1_id,user2_id,thread_id)
 SQL
 			,
 			'messages'           => <<<'SQL'
@@ -154,11 +157,14 @@ is_read tinyint(1) NOT NULL DEFAULT 0,
 is_deleted tinyint(1) NOT NULL DEFAULT 0,
 deleted_by_sender tinyint(1) NOT NULL DEFAULT 0,
 deleted_by_receiver tinyint(1) NOT NULL DEFAULT 0,
+request_key char(36) DEFAULT NULL,
 PRIMARY KEY  (id),
+UNIQUE KEY sender_request_idx (sender_id,request_key),
 KEY conversation_id_idx (conversation_id),
 KEY thread_created_idx (thread_id,created_at),
 KEY receiver_read_idx (receiver_id,is_read),
 KEY sender_id_idx (sender_id),
+KEY sender_sent_idx (sender_id,sent_at),
 KEY recipient_id_idx (recipient_id),
 KEY is_read_idx (is_read)
 SQL

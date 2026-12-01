@@ -1,15 +1,35 @@
 <?php
-if (!defined('ABSPATH')) {
-    exit;
+/**
+ * Email for opted-in message recipients.
+ *
+ * @package Sports_Player_Platform
+ *
+ * @var array $data Message notification data.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 ?>
-<h2 style="margin-top:0; color:#111827;"><?php esc_html_e('New Message Received', 'sports-player-platform'); ?></h2>
-<p><?php printf(esc_html__('Hello %s,', 'sports-player-platform'), esc_html($data['name'] ?? '')); ?></p>
-<p><?php printf(esc_html__('You received a new message from %s regarding "%s".', 'sports-player-platform'), '<strong>' . esc_html($data['sender_name'] ?? '') . '</strong>', esc_html($data['message_subject'] ?? '')); ?></p>
-<?php if (!empty($data['url'])): ?>
-    <p style="margin:24px 0;">
-        <a href="<?php echo esc_url($data['url']); ?>" style="display:inline-block; background-color:#2563eb; color:#ffffff; padding:12px 24px; border-radius:6px; text-decoration:none; font-weight:600;">
-            <?php esc_html_e('View Message', 'sports-player-platform'); ?>
-        </a>
-    </p>
+<h2><?php esc_html_e( 'New message', 'sports-player-platform' ); ?></h2>
+<p>
+	<?php
+	printf(
+		/* translators: %s: recipient name. */
+		esc_html__( 'Hello %s,', 'sports-player-platform' ),
+		esc_html( $data['name'] ?? '' )
+	);
+	?>
+</p>
+<p>
+	<?php
+	printf(
+		/* translators: %s: sender name. */
+		esc_html__( 'You have a new message from %s.', 'sports-player-platform' ),
+		esc_html( $data['sender_name'] ?? '' )
+	);
+	?>
+</p>
+<?php if ( ! empty( $data['url'] ) ) : ?>
+	<p><a href="<?php echo esc_url( $data['url'] ); ?>"><?php esc_html_e( 'Open Messages', 'sports-player-platform' ); ?></a></p>
 <?php endif; ?>

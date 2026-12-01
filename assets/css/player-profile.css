@@ -1,0 +1,796 @@
+/* Single player profile — Amelia landing-page design language. */
+
+body.single-player {
+	margin: 0;
+	background: #12111a;
+}
+
+.spp-player-page {
+	--amelia-ink: var(--wp--preset--color--amelia-ink, #12111a);
+	--amelia-panel: var(--wp--preset--color--amelia-panel, #1c1b25);
+	--amelia-red: var(--wp--preset--color--amelia-red, #f22836);
+	--amelia-red-text: #ff4554;
+	--amelia-red-button: #d91e32;
+	--amelia-paper: #e7e7e8;
+	--amelia-muted: #b6c2d4;
+	--amelia-body-font: var(--wp--preset--font-family--amelia-urbanist, Urbanist, system-ui, sans-serif);
+	--amelia-heading-font: var(--wp--preset--font-family--amelia-sofia, "Sofia Sans Condensed", "Arial Narrow", sans-serif);
+	--amelia-gutter: clamp(20px, 4.3vw, 64px);
+	position: relative;
+	isolation: isolate;
+	overflow: clip;
+	margin: 0;
+	background: var(--amelia-ink);
+	color: #fff;
+	font: 400 17px/30px var(--amelia-body-font);
+	letter-spacing: 1px;
+}
+
+.spp-player-page *,
+.spp-player-page *::before,
+.spp-player-page *::after {
+	box-sizing: border-box;
+}
+
+.spp-player-page :where(h1, h2, h3, h4, p, figure, ul, ol, dl, dd) {
+	margin: 0;
+}
+
+.spp-player-page :where(h1, h2, h3) {
+	color: inherit;
+	font-family: var(--amelia-heading-font);
+	font-weight: 800;
+	letter-spacing: 1px;
+	line-height: 1.18;
+	text-transform: uppercase;
+	overflow-wrap: break-word;
+}
+
+.spp-player-page h1 { font-size: clamp(48px, 5.4vw, 80px); }
+.spp-player-page h2 { font-size: clamp(36px, 3.6vw, 52px); }
+.spp-player-page h3 { font-size: 24px; }
+.spp-player-page :where(ul, ol) { list-style: none; padding: 0; }
+.spp-player-page :where(a) { color: inherit; }
+.spp-player-page img { display: block; max-width: 100%; }
+.spp-player-page [hidden] { display: none !important; }
+
+.spp-player-page .amelia-container {
+	width: min(1403px, calc(100% - 2 * var(--amelia-gutter)));
+	margin-inline: auto;
+	min-width: 0;
+}
+
+.spp-player-page .amelia-eyebrow {
+	color: var(--amelia-red-text);
+	font: 700 14px/17px var(--amelia-body-font);
+	letter-spacing: 3px;
+	text-transform: uppercase;
+}
+
+.spp-player-page .amelia-intro { text-align: center; }
+.spp-player-page .amelia-intro h2 { white-space: pre-wrap; }
+.spp-player-page .amelia-description {
+	max-width: 714px;
+	margin-top: 15px;
+}
+
+.spp-player-page .amelia-intro .amelia-description { margin-inline: auto; }
+.spp-player-page .amelia-note {
+	color: var(--amelia-muted);
+	font-size: 14px;
+	line-height: 1.35;
+	text-align: center;
+}
+
+.spp-player-page .amelia-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 20px;
+}
+
+.spp-player-page .amelia-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	max-width: 100%;
+	min-height: 62px;
+	padding: 12px 28px;
+	border: 1px solid currentColor;
+	border-radius: 70px;
+	background: transparent;
+	color: #fff;
+	font: 700 16px/1.25 var(--amelia-body-font);
+	letter-spacing: 1px;
+	text-align: center;
+	text-decoration: none;
+	text-transform: uppercase;
+}
+
+.spp-player-page .amelia-button--red {
+	border-color: var(--amelia-red-button);
+	background: var(--amelia-red-button);
+}
+
+.spp-player-page a.amelia-button:hover,
+.spp-player-page button.amelia-button:hover {
+	border-color: #fff;
+	background: #fff;
+	color: var(--amelia-ink);
+}
+
+.spp-player-page .amelia-button--signin { color: var(--amelia-ink); }
+.spp-player-page a.amelia-button--signin:hover {
+	border-color: var(--amelia-ink);
+	background: var(--amelia-ink);
+	color: #fff;
+}
+
+/* Shared header/footer chrome. */
+.spp-player-page .amelia-header-part {
+	position: absolute;
+	z-index: 5;
+	top: 30px;
+	left: 50%;
+	width: min(1751px, calc(100% - 2 * var(--amelia-gutter)));
+	transform: translateX(-50%);
+}
+
+.spp-player-page .amelia-main > * { margin-block-start: 0; }
+
+/* ---------------------------------- Hero --------------------------------- */
+.spp-player-page .spp-hero {
+	position: relative;
+	padding: 215px 0 105px;
+}
+
+.spp-player-page .spp-hero-media {
+	position: absolute;
+	inset: 0 0 auto;
+	height: 1017px;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.spp-player-page .spp-hero-media::before,
+.spp-player-page .spp-hero-media::after {
+	position: absolute;
+	z-index: 1;
+	inset: 0;
+	content: "";
+}
+
+.spp-player-page .spp-hero-media::before {
+	background: linear-gradient(to left, rgb(18 17 26 / 15%) 12%, var(--amelia-ink) 78%);
+}
+
+.spp-player-page .spp-hero-media::after {
+	top: 466px;
+	background: linear-gradient(to bottom, transparent, var(--amelia-ink));
+}
+
+.spp-player-page .spp-hero-media img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.spp-player-page .spp-hero-backdrop { opacity: 0.42; }
+
+.spp-player-page .spp-hero-photo {
+	left: auto;
+	width: 62%;
+	object-position: 50% 22%;
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 42%);
+	mask-image: linear-gradient(to right, transparent, #000 42%);
+}
+
+.spp-player-page .spp-hero-content {
+	position: relative;
+	z-index: 2;
+	max-width: 780px;
+}
+
+.spp-player-page .spp-hero h1 { margin-top: 17px; }
+.spp-player-page .spp-hero .amelia-description { max-width: 690px; }
+
+.spp-player-page .spp-hero-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 26px;
+}
+
+.spp-player-page .spp-tag {
+	display: inline-flex;
+	align-items: center;
+	min-height: 40px;
+	padding: 6px 18px;
+	border: 1px solid rgb(255 255 255 / 22%);
+	border-radius: 70px;
+	background: rgb(255 255 255 / 5%);
+	font-size: 13px;
+	font-weight: 700;
+	letter-spacing: 2px;
+	text-transform: uppercase;
+}
+
+.spp-player-page .spp-tag--accent {
+	border-color: var(--amelia-red-button);
+	color: var(--amelia-red-text);
+}
+
+.spp-player-page .spp-hero .amelia-actions { margin-top: 32px; }
+.spp-player-page .spp-hero .amelia-button { min-width: 243px; }
+.spp-player-page .spp-hero .amelia-button--red { min-width: 281px; }
+
+/* ------------------------------ Athletic stats ---------------------------- */
+.spp-player-page .spp-stats-section {
+	position: relative;
+	padding: 60px 0 110px;
+}
+
+.spp-player-page .spp-stat-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: 20px;
+	margin-top: 46px;
+}
+
+.spp-player-page .spp-stat-card {
+	min-width: 0;
+	min-height: 170px;
+	padding: 28px;
+	border: 1px solid rgb(255 255 255 / 8%);
+	border-radius: 20px;
+	background: var(--amelia-panel);
+}
+
+.spp-player-page .spp-stat-value {
+	margin-top: 16px;
+	font: 800 34px/1.05 var(--amelia-heading-font);
+	text-transform: uppercase;
+}
+
+.spp-player-page .spp-stat-value span {
+	color: var(--amelia-red-text);
+	font-size: 19px;
+}
+
+/* ------------------------------ Career numbers ---------------------------- */
+.spp-player-page .spp-career {
+	padding: 20px 0 100px;
+}
+
+.spp-player-page .spp-career-lines {
+	display: grid;
+	gap: 12px;
+	margin-top: 40px;
+}
+
+.spp-player-page .spp-career-line {
+	display: flex;
+	align-items: flex-start;
+	gap: 18px;
+	padding: 20px 24px;
+	border: 1px solid rgb(255 255 255 / 8%);
+	border-radius: 16px;
+	background: var(--amelia-panel);
+}
+
+.spp-player-page .spp-career-marker {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	margin-top: 10px;
+	border-radius: 50%;
+	background: var(--amelia-red-button);
+	box-shadow: 0 0 0 5px rgb(242 40 54 / 14%);
+}
+
+.spp-player-page .spp-career-line p {
+	font-weight: 600;
+}
+
+.spp-player-page .spp-season-table-wrap {
+	margin-top: 28px;
+	overflow-x: auto;
+	border: 1px solid rgb(255 255 255 / 10%);
+	border-radius: 20px;
+}
+
+.spp-player-page .spp-season-table {
+	width: 100%;
+	min-width: 620px;
+	border-collapse: collapse;
+	background: var(--amelia-panel);
+	text-align: left;
+}
+
+.spp-player-page .spp-season-table th,
+.spp-player-page .spp-season-table td {
+	padding: 17px 22px;
+	border-bottom: 1px solid rgb(255 255 255 / 8%);
+}
+
+.spp-player-page .spp-season-table th {
+	color: var(--amelia-red-text);
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: 2px;
+	text-transform: uppercase;
+}
+
+.spp-player-page .spp-season-table td { font-weight: 600; }
+.spp-player-page .spp-season-table tr:last-child td { border-bottom: 0; }
+.spp-player-page .spp-season-table tbody tr:nth-child(even) { background: rgb(255 255 255 / 3%); }
+
+/* ---------------------------------- About -------------------------------- */
+.spp-player-page .spp-about {
+	padding: 100px 0;
+}
+
+.spp-player-page .spp-about-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr);
+	align-items: center;
+	gap: clamp(30px, 5vw, 80px);
+	margin-top: 46px;
+}
+
+.spp-player-page .spp-about-grid--wide { grid-template-columns: minmax(0, 1fr); }
+
+.spp-player-page .spp-about-photo {
+	width: 100%;
+	max-width: 460px;
+	aspect-ratio: 3 / 4;
+	border-radius: 20px;
+	object-fit: cover;
+}
+
+.spp-player-page .spp-about-photo--wide {
+	max-width: none;
+	aspect-ratio: auto;
+	max-height: 420px;
+}
+
+.spp-player-page .spp-bio-content {
+	font-size: 18px;
+	line-height: 1.7;
+}
+
+.spp-player-page .spp-bio-content p + p { margin-top: 1em; }
+.spp-player-page .spp-bio-content a { color: #ba1527; text-decoration: underline; }
+
+/* -------------------------------- Highlights ------------------------------ */
+.spp-player-page .spp-video-section {
+	position: relative;
+	padding: 40px 0 110px;
+	text-align: center;
+}
+
+.spp-player-page .spp-video-card {
+	margin-top: 40px;
+	overflow: hidden;
+	border: 1px solid rgb(255 255 255 / 10%);
+	border-radius: 20px;
+	background: #000;
+	aspect-ratio: 16 / 9;
+}
+
+.spp-player-page .spp-video-card iframe,
+.spp-player-page .spp-video-card embed,
+.spp-player-page .spp-video-card object {
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+
+.spp-player-page .spp-video-fallback {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 22px;
+	height: 100%;
+	padding: 30px;
+	color: #fff;
+	overflow-wrap: anywhere;
+}
+
+.spp-player-page .spp-video-poster {
+	position: relative;
+}
+
+.spp-player-page .spp-video-poster img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	filter: brightness(0.6);
+}
+
+.spp-player-page .spp-video-overlay {
+	position: absolute;
+	inset: auto 0 0;
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	padding: 32px;
+	text-align: start;
+}
+
+.spp-player-page .spp-play-button {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 76px;
+	height: 76px;
+	padding-left: 5px;
+	border-radius: 50%;
+	background: var(--amelia-red-button);
+	box-shadow: 0 14px 34px rgb(0 0 0 / 35%);
+	font-size: 26px;
+}
+
+.spp-player-page .spp-video-copy {
+	display: grid;
+	gap: 6px;
+}
+
+.spp-player-page .spp-video-copy strong {
+	font: 800 clamp(20px, 2.4vw, 30px) / 1.1 var(--amelia-heading-font);
+	text-transform: uppercase;
+}
+
+.spp-player-page .spp-video-copy small {
+	color: var(--amelia-muted);
+	font-size: 13px;
+	letter-spacing: 2px;
+	text-transform: uppercase;
+}
+
+.spp-player-page .spp-video-link {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+}
+
+/* -------------------------------- Gallery -------------------------------- */
+.spp-player-page .spp-gallery-section {
+	padding: 30px 0 110px;
+}
+
+.spp-player-page .spp-gallery-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 20px;
+	margin-top: 40px;
+}
+
+.spp-player-page .spp-gallery-grid img {
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	border-radius: 20px;
+	object-fit: cover;
+	background: var(--amelia-panel);
+}
+
+/* ---------------------------- Academics & awards --------------------------- */
+.spp-player-page .spp-academics {
+	padding: 100px 0;
+	background: var(--amelia-paper);
+	color: var(--amelia-ink);
+}
+
+.spp-player-page .spp-academics .amelia-intro { text-align: start; }
+.spp-player-page .spp-academics .amelia-description { color: #333; }
+
+.spp-player-page .spp-academic-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 20px;
+	margin-top: 40px;
+}
+
+.spp-player-page .spp-academic-item {
+	padding: 26px 28px;
+	border-radius: 20px;
+	background: #fff;
+}
+
+.spp-player-page .spp-academic-item strong {
+	display: block;
+	color: #ba1527;
+	font-size: 14px;
+	font-weight: 800;
+	letter-spacing: 3px;
+	text-transform: uppercase;
+}
+
+.spp-player-page .spp-academic-item p { margin-top: 10px; font-weight: 600; }
+
+.spp-player-page .spp-academic-item--wide {
+	grid-column: 1 / -1;
+}
+
+.spp-player-page .spp-award-list {
+	display: grid;
+	gap: 10px;
+	margin-top: 14px;
+}
+
+.spp-player-page .spp-award-list li {
+	position: relative;
+	padding-left: 24px;
+	font-weight: 600;
+}
+
+.spp-player-page .spp-award-list li::before {
+	position: absolute;
+	left: 0;
+	color: var(--amelia-red-button);
+	content: "\25AA";
+}
+
+/* ---------------------------- Development journey -------------------------- */
+.spp-player-page .spp-journey {
+	padding: 20px 0 110px;
+}
+
+.spp-player-page .spp-journey-list {
+	display: grid;
+	gap: 22px;
+	margin-top: 46px;
+}
+
+.spp-player-page .spp-journey-step {
+	display: grid;
+	grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
+	align-items: center;
+	gap: clamp(24px, 4vw, 56px);
+	padding: 20px;
+	border: 1px solid rgb(255 255 255 / 8%);
+	border-radius: 24px;
+	background: var(--amelia-panel);
+}
+
+.spp-player-page .spp-journey-step:nth-child(even) {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
+}
+
+.spp-player-page .spp-journey-step:nth-child(even) .spp-journey-image { order: 2; }
+
+.spp-player-page .spp-journey-image img {
+	width: 100%;
+	height: 220px;
+	border-radius: 18px;
+	object-fit: cover;
+}
+
+.spp-player-page .spp-journey-number {
+	color: var(--amelia-red-text);
+	font: 800 15px/1 var(--amelia-body-font);
+	letter-spacing: 3px;
+}
+
+.spp-player-page .spp-journey-copy h3 { margin-top: 12px; }
+.spp-player-page .spp-journey-copy p { margin-top: 12px; color: var(--amelia-muted); }
+
+/* ------------------------------- Coach quote ------------------------------- */
+.spp-player-page .spp-testimonial {
+	padding: 20px 0 110px;
+}
+
+.spp-player-page .spp-quote-panel {
+	position: relative;
+	padding: clamp(36px, 6vw, 76px);
+	border: 1px dashed rgb(255 255 255 / 22%);
+	border-radius: 28px;
+	background: rgb(255 255 255 / 3%);
+	text-align: center;
+}
+
+.spp-player-page .spp-quote-mark {
+	position: absolute;
+	top: 10px;
+	left: 34px;
+	color: var(--amelia-red-button);
+	font: 800 90px/1 var(--amelia-heading-font);
+}
+
+.spp-player-page .spp-quote-panel blockquote {
+	max-width: 940px;
+	margin-inline: auto;
+	font-size: clamp(20px, 2.4vw, 30px);
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+.spp-player-page .spp-quote-panel cite {
+	display: block;
+	margin-top: 24px;
+	color: var(--amelia-red-text);
+	font-size: 13px;
+	font-style: normal;
+	font-weight: 800;
+	letter-spacing: 3px;
+	text-transform: uppercase;
+}
+
+/* -------------------------- Recruiting and contact ------------------------- */
+.spp-player-page .spp-recruiting {
+	padding: 90px 0 120px;
+}
+
+.spp-player-page .spp-recruit-facts {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 10px;
+	margin-top: 26px;
+}
+
+.spp-player-page .spp-recruit-summary {
+	max-width: 720px;
+	margin: 18px auto 0;
+}
+
+.spp-player-page .spp-social-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 20px;
+}
+
+.spp-player-page .spp-social-links a {
+	color: var(--amelia-muted);
+	font-size: 13px;
+	font-weight: 700;
+	letter-spacing: 1px;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+.spp-player-page .spp-contact-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	align-items: start;
+	gap: 24px;
+	margin-top: 40px;
+}
+
+.spp-player-page .spp-box {
+	margin: 0;
+	padding: 28px;
+	border: 1px solid rgb(255 255 255 / 10%);
+	border-radius: 20px;
+	background: var(--amelia-panel);
+	color: #fff;
+}
+
+.spp-player-page .spp-box h2,
+.spp-player-page .spp-box h3 { margin-bottom: 18px; }
+
+.spp-player-page .spp-stats-list {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px 20px;
+}
+
+.spp-player-page .spp-stats-list dt {
+	color: var(--amelia-muted);
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: 2px;
+	text-transform: uppercase;
+}
+
+.spp-player-page .spp-stats-list dd {
+	color: #fff;
+	font-weight: 700;
+	text-align: right;
+}
+
+.spp-player-page .spp-contact-box a { color: var(--amelia-red-text); }
+.spp-player-page .spp-contact-box dl { margin: 0; }
+.spp-player-page .spp-contact-box dt {
+	color: var(--amelia-muted);
+	font-size: 14px;
+	letter-spacing: 2px;
+	text-transform: uppercase;
+}
+.spp-player-page .spp-contact-box dd { margin-bottom: 8px; font-weight: 700; }
+
+.spp-player-page .spp-action-list {
+	display: grid;
+	gap: 14px;
+}
+
+.spp-player-page .spp-action-list form { margin: 0; }
+
+.spp-player-page .spp-btn-primary,
+.spp-player-page .spp-btn-secondary,
+.spp-player-page .spp-action-list button[type="submit"] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	min-height: 58px;
+	padding: 12px 24px;
+	border: 1px solid var(--amelia-red-button);
+	border-radius: 70px;
+	background: var(--amelia-red-button);
+	color: #fff;
+	font: 700 15px/1.25 var(--amelia-body-font);
+	letter-spacing: 1px;
+	text-align: center;
+	text-decoration: none;
+	text-transform: uppercase;
+	cursor: pointer;
+}
+
+.spp-player-page .spp-btn-secondary { border-color: currentColor; background: transparent; }
+.spp-player-page .spp-btn-secondary:hover { border-color: #fff; background: #fff; color: var(--amelia-ink); }
+.spp-player-page .spp-action-list select,
+.spp-player-page .spp-action-list input[type="text"],
+.spp-player-page .spp-action-list textarea {
+	width: 100%;
+	min-height: 46px;
+	margin-bottom: 12px;
+	padding: 10px 16px;
+	border: 1px solid rgb(255 255 255 / 14%);
+	border-radius: 10px;
+	background: rgb(255 255 255 / 10%);
+	color: #fff;
+	font: inherit;
+}
+.spp-player-page .spp-action-list small { display: block; color: var(--amelia-muted); }
+
+.spp-player-page .spp-recruiting .spp-form-field label { color: var(--amelia-muted); }
+.spp-player-page .spp-recruiting .spp-form [data-spp-feedback] { color: var(--amelia-red-text); }
+
+/* --------------------------------- Footer -------------------------------- */
+.spp-player-page .amelia-footer-part { margin-top: 0; }
+
+@media (max-width: 1050px) {
+	.spp-player-page .spp-hero-photo { width: 78%; }
+	.spp-player-page .spp-about-grid { grid-template-columns: minmax(0, 1fr); }
+	.spp-player-page .spp-about-photo { max-width: 100%; aspect-ratio: 16 / 10; }
+	.spp-player-page .spp-journey-step,
+	.spp-player-page .spp-journey-step:nth-child(even) { grid-template-columns: minmax(0, 1fr); }
+	.spp-player-page .spp-journey-step:nth-child(even) .spp-journey-image { order: 0; }
+}
+
+@media (max-width: 850px) {
+	.spp-player-page .spp-hero { padding: 190px 0 88px; }
+	.spp-player-page .spp-hero-media { height: 930px; }
+	.spp-player-page .spp-hero-media::before { background: linear-gradient(to left, rgb(18 17 26 / 25%), rgb(18 17 26 / 94%) 95%); }
+	.spp-player-page .spp-hero-media::after { top: 380px; }
+	.spp-player-page .spp-hero-photo { width: 100%; object-position: 65% top; }
+	.spp-player-page .spp-stat-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+	.spp-player-page .spp-stats-section,
+	.spp-player-page .spp-about,
+	.spp-player-page .spp-career,
+	.spp-player-page .spp-journey,
+	.spp-player-page .spp-testimonial,
+	.spp-player-page .spp-academics,
+	.spp-player-page .spp-recruiting { padding-block: 70px; }
+	.spp-player-page .spp-video-overlay { padding: 20px; }
+	.spp-player-page .spp-play-button { width: 58px; height: 58px; font-size: 20px; }
+}
+
+@media (max-width: 560px) {
+	.spp-player-page .amelia-header-part { top: 16px; }
+	.spp-player-page .spp-hero { padding: 160px 0 64px; }
+	.spp-player-page .spp-hero .amelia-button,
+	.spp-player-page .spp-hero .amelia-button--red { min-width: min(100%, 281px); }
+	.spp-player-page .spp-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.spp-player-page .spp-stat-card { min-height: 130px; padding: 20px; }
+	.spp-player-page .spp-stat-value { font-size: 27px; }
+	.spp-player-page .spp-career-lines { margin-top: 30px; }
+	.spp-player-page .spp-career-line { padding: 16px 18px; }
+	.spp-player-page .spp-video-overlay { align-items: flex-start; padding: 16px; }
+	.spp-player-page .spp-quote-mark { left: 18px; font-size: 64px; }
+	.spp-player-page .spp-journey-image img { height: 170px; }
+	.spp-player-page .spp-contact-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -80,8 +80,17 @@ if (!class_exists('SPP_Settings')) {
             add_settings_section(
                 'spp_payment_section',
                 __('Payment Gateways', 'sports-player-platform'),
-                null,
+                [$this, 'render_payment_section_intro'],
                 'spp-settings'
+            );
+
+            add_settings_field(
+                'spp_priority_support_url',
+                __('Annual priority support URL', 'sports-player-platform'),
+                [$this, 'render_text_field'],
+                'spp-settings',
+                'spp_payment_section',
+                ['option' => 'spp_priority_support_url', 'type' => 'url', 'label' => __('Link to the support page for Annual members.', 'sports-player-platform')]
             );
 
             add_settings_field(
@@ -221,12 +230,18 @@ if (!class_exists('SPP_Settings')) {
                 $sanitized['spp_paypal_sandbox'] = 1;
             }
 
+            if (isset($options['spp_priority_support_url']) && is_string($options['spp_priority_support_url'])) {
+                $sanitized['spp_priority_support_url'] = esc_url_raw($options['spp_priority_support_url'], ['https', 'http']);
+            }
+
+            $payment_secrets = ['spp_stripe_secret_key', 'spp_stripe_webhook_secret', 'spp_paypal_secret'];
             foreach ([
                 'spp_stripe_publishable_key', 'spp_stripe_secret_key', 'spp_stripe_webhook_secret',
                 'spp_paypal_client_id', 'spp_paypal_secret', 'spp_paypal_webhook_id',
                 'spp_paypal_monthly_plan_id', 'spp_paypal_annual_plan_id',
             ] as $key) {
-                if (isset($options[$key])) {
+                if (isset($options[$key]) && is_string($options[$key])
+                    && (!in_array($key, $payment_secrets, true) || trim($options[$key]) !== '')) {
                     $sanitized[$key] = sanitize_text_field($options[$key]);
                 }
             }
@@ -235,8 +250,8 @@ if (!class_exists('SPP_Settings')) {
             if (isset($options['spp_ws_enabled'])) {
                 $sanitized['spp_ws_enabled'] = 1;
             }
-            if (isset($options['spp_ws_url'])) {
-                $sanitized['spp_ws_url'] = esc_url_raw($options['spp_ws_url']);
+            if (isset($options['spp_ws_url']) && is_string($options['spp_ws_url'])) {
+                $sanitized['spp_ws_url'] = esc_url_raw($options['spp_ws_url'], ['ws', 'wss']);
             }
             if (isset($options['spp_ws_secret']) && '' !== trim((string) $options['spp_ws_secret'])) {
                 $sanitized['spp_ws_secret'] = sanitize_text_field($options['spp_ws_secret']);
@@ -268,12 +283,28 @@ if (!class_exists('SPP_Settings')) {
             echo '<p>' . esc_html__('Connect a standalone WebSocket server (see ws-server/ in the plugin) to push new messages and notifications in real time. When disabled or unreachable, the dashboard falls back to 5-second AJAX polling.', 'sports-player-platform') . '</p>';
         }
 
+        /**
+         * Show this installation's webhook destinations in either permalink mode.
+         */
+        public function render_payment_section_intro(): void {
+            ?>
+            <p><?php esc_html_e('Register these endpoints with each provider you use. Existing subscriptions continue billing through their original provider.', 'sports-player-platform'); ?></p>
+            <ul>
+                <li><?php esc_html_e('Stripe webhook', 'sports-player-platform'); ?> <code><?php echo esc_html(rest_url('spp/v1/stripe-webhook')); ?></code></li>
+                <li><?php esc_html_e('PayPal webhook', 'sports-player-platform'); ?> <code><?php echo esc_html(rest_url('spp/v1/paypal-webhook')); ?></code></li>
+            </ul>
+            <?php
+        }
+
         public function render_text_field(array $args): void {
             $option   = $args['option'] ?? '';
             $label    = $args['label'] ?? '';
             $type     = $args['type'] ?? 'url';
             $settings = get_option('spp_settings', []);
-            $value    = $settings[$option] ?? '';
+            $value    = $type === 'password' ? '' : ($settings[$option] ?? '');
+            if ($type === 'password' && !empty($settings[$option])) {
+                $label .= ' ' . __('A value is stored. Leave blank to keep it.', 'sports-player-platform');
+            }
             ?>
             <input type="<?php echo esc_attr($type); ?>" name="spp_settings[<?php echo esc_attr($option); ?>]" id="<?php echo esc_attr($option); ?>" value="<?php echo esc_attr($value); ?>" class="regular-text" />
             <?php if ($label): ?>

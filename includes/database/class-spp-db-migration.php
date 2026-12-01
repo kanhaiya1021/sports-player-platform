@@ -1,6 +1,6 @@
 <?php
 /**
- * Compatibility backfills for Phase 1.
+ * Compatibility backfills for existing installations.
  *
  * @package Sports_Player_Platform
  */
@@ -123,7 +123,8 @@ final class SPP_DB_Migration {
 		$result = $wpdb->get_row(
 			$wpdb->prepare(
 				'SELECT MAX(sent_at) AS last_message_at,
-					SUM(CASE WHEN sender_id IN (%d, %d) AND recipient_id IN (%d, %d) AND sender_id <> recipient_id THEN 0 ELSE 1 END) AS incompatible
+					SUM(CASE WHEN sender_id IN (%d, %d) AND COALESCE(receiver_id, recipient_id) IN (%d, %d)
+					AND sender_id <> COALESCE(receiver_id, recipient_id) THEN 0 ELSE 1 END) AS incompatible
 				FROM %i WHERE conversation_id = %d',
 				$first_user,
 				$second_user,

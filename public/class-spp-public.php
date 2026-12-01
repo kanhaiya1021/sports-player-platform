@@ -111,8 +111,46 @@ if (!class_exists('SPP_Public')) {
 
             wp_localize_script('spp-public-js', 'SPP_Public', [
                 'ajax_url' => admin_url('admin-ajax.php'),
-                'nonce' => wp_create_nonce('spp_public_nonce'),
+                'nonce'    => wp_create_nonce('spp_public_nonce'),
+                'i18n'     => [
+                    'showing_players' => __('Showing %d players', 'sports-player-platform'),
+                ],
             ]);
+
+            if (is_singular('player')) {
+                $this->enqueue_player_amelia_assets();
+            }
+        }
+
+        /**
+         * Give single player profiles the same design system as the Amelia homepage.
+         */
+        private function enqueue_player_amelia_assets(): void {
+            $theme_version = function_exists('wp_get_theme') ? wp_get_theme()->get('Version') : SPP_VERSION;
+            $main_css      = get_theme_file_path('assets/css/main.css');
+            $dependencies  = ['spp-public-css'];
+
+            if (is_readable($main_css)) {
+                wp_enqueue_style('amelia-home', get_theme_file_uri('assets/css/main.css'), [], $theme_version);
+                wp_enqueue_style('amelia-responsive', get_theme_file_uri('assets/css/responsive.css'), ['amelia-home'], $theme_version);
+
+                // Load the profile overrides after the Amelia theme styles.
+                $dependencies[] = 'amelia-home';
+                $dependencies[] = 'amelia-responsive';
+
+                $main_js = get_theme_file_path('assets/js/main.js');
+                if (is_readable($main_js)) {
+                    wp_enqueue_script('amelia-home', get_theme_file_uri('assets/js/main.js'), [], $theme_version, ['strategy' => 'defer', 'in_footer' => true]);
+                }
+            }
+
+            $profile_css = SPP_PLUGIN_DIR . 'assets/css/player-profile.css';
+            wp_enqueue_style(
+                'spp-player-profile',
+                SPP_PLUGIN_URL . 'assets/css/player-profile.css',
+                $dependencies,
+                is_readable($profile_css) ? (string) filemtime($profile_css) : SPP_VERSION
+            );
         }
 
         /**
@@ -170,6 +208,26 @@ if (!class_exists('SPP_Public')) {
         }
 
         public function review_player_profile(int $profile_id, string $status): string|WP_Error {
+            $result = new WP_Error('spp_profile_busy', __('The profile is being updated. Try again shortly.', 'sports-player-platform'), 409);
+            SPP_DB::with_lock(
+                'player-profile-' . $profile_id,
+                function () use ($profile_id, $status, &$result): bool {
+                    clean_post_cache($profile_id);
+                    $result = $this->update_review_status($profile_id, $status);
+                    return !is_wp_error($result);
+                }
+            );
+            return $result;
+        }
+
+        /**
+         * Apply a moderation decision while holding the profile update lock.
+         *
+         * @param int    $profile_id Player post ID.
+         * @param string $status     Requested moderation status.
+         * @return string|WP_Error Review outcome or error.
+         */
+        private function update_review_status(int $profile_id, string $status): string|WP_Error {
             if (!in_array($status, ['publish', 'rejected'], true)) {
                 return new WP_Error('spp_invalid_status', __('Invalid profile status.', 'sports-player-platform'), 400);
             }
@@ -476,16 +534,21 @@ if (!class_exists('SPP_Public')) {
             global $wpdb;
 
             $table_name = $wpdb->prefix . 'spp_teams';
-            $where = '';
+            $sport_filter = sanitize_text_field($atts['sport']);
+            $limit = max(1, min(200, (int) $atts['limit']));
 
-            if (!empty($atts['sport'])) {
-                $where = $wpdb->prepare("WHERE sport = %s", $atts['sport']);
+            if ($sport_filter !== '') {
+                $teams = $wpdb->get_results($wpdb->prepare(
+                    "SELECT * FROM {$table_name} WHERE sport = %s ORDER BY team_name ASC LIMIT %d",
+                    $sport_filter,
+                    $limit
+                ));
+            } else {
+                $teams = $wpdb->get_results($wpdb->prepare(
+                    "SELECT * FROM {$table_name} ORDER BY team_name ASC LIMIT %d",
+                    $limit
+                ));
             }
-
-            $teams = $wpdb->get_results($wpdb->prepare(
-                "SELECT * FROM $table_name $where ORDER BY team_name ASC LIMIT %d",
-                $atts['limit']
-            ));
 
             if (empty($teams)) {
                 return '<p>' . esc_html__('No teams found.', 'sports-player-platform') . '</p>';
@@ -551,27 +614,28 @@ if (!class_exists('SPP_Public')) {
          */
         public function render_articles_list(int $limit = 10): string {
             $query = new WP_Query([
-                'post_type' => 'spp_article',
+                'post_type'      => 'spp_article',
                 'posts_per_page' => $limit,
-                'post_status' => 'publish',
+                'post_status'    => 'publish',
+                'no_found_rows'  => true,
             ]);
 
             if (!$query->have_posts()) {
-                return '<p>' . __('No articles found.', 'sports-player-platform') . '</p>';
+                return '<p>' . esc_html__('No articles found.', 'sports-player-platform') . '</p>';
             }
 
             ob_start();
             ?>
             <div class="spp-articles-list">
-                <h1><?php esc_html_e('Latest Articles', 'sports-player-platform'); ?></h1>
+                <h2><?php esc_html_e('Latest Articles', 'sports-player-platform'); ?></h2>
                 <?php while ($query->have_posts()): $query->the_post(); ?>
                     <article class="spp-article">
-                        <h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
+                        <h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3>
                         <div class="spp-article-content">
                             <?php the_excerpt(); ?>
                         </div>
                         <div class="spp-article-meta">
-                            <span><?php echo get_the_date(); ?></span>
+                            <span><?php echo esc_html(get_the_date(get_option('date_format'))); ?></span>
                         </div>
                     </article>
                 <?php endwhile; ?>
@@ -590,34 +654,40 @@ if (!class_exists('SPP_Public')) {
             check_ajax_referer('spp_public_nonce', 'nonce');
 
             if (!current_user_can('read')) {
-                wp_die(json_encode(['error' => 'Unauthorized']), 401);
+                wp_send_json_error(['error' => esc_html__('Unauthorized', 'sports-player-platform')], 403);
             }
-
-            global $wpdb;
 
             // Build WP_Query arguments
             $args = [
-                'post_type' => 'player',
-                'post_status' => 'publish',
-                'posts_per_page' => 100,
-                'no_found_rows' => true,
-                'cache_results' => false,
+                'post_type'              => 'player',
+                'post_status'            => 'publish',
+                'has_password'           => false,
+                'posts_per_page'         => 100,
+                'no_found_rows'          => true,
+                'update_post_term_cache' => false,
             ];
+
+            $meta_query = [];
 
             // Playing position filter
             if (!empty($_POST['playing_position'])) {
-                $args['meta_key'] = 'playing_position';
-                $args['meta_value'] = sanitize_text_field($_POST['playing_position']);
-                $args['meta_compare'] = '=';
+                $meta_query[] = [
+                    'key'     => 'playing_position',
+                    'value'   => sanitize_text_field(wp_unslash($_POST['playing_position'])),
+                    'compare' => '=',
+                ];
             }
 
             // Graduation year filter
             if (!empty($_POST['graduation_year'])) {
                 $year = absint($_POST['graduation_year']);
                 if ($year > 0) {
-                    $args['meta_key'] = 'graduation_year';
-                    $args['meta_value'] = $year;
-                    $args['meta_compare'] = '=';
+                    $meta_query[] = [
+                        'key'     => 'graduation_year',
+                        'value'   => $year,
+                        'compare' => '=',
+                        'type'    => 'NUMERIC',
+                    ];
                 }
             }
 
@@ -625,10 +695,17 @@ if (!class_exists('SPP_Public')) {
             if (!empty($_POST['ranking'])) {
                 $ranking = absint($_POST['ranking']);
                 if ($ranking > 0) {
-                    $args['meta_key'] = 'spp_ranking';
-                    $args['meta_value'] = $ranking;
-                    $args['meta_compare'] = '=';
+                    $meta_query[] = [
+                        'key'     => 'spp_ranking',
+                        'value'   => $ranking,
+                        'compare' => '=',
+                        'type'    => 'NUMERIC',
+                    ];
                 }
+            }
+
+            if (!empty($meta_query)) {
+                $args['meta_query'] = array_merge(['relation' => 'AND'], $meta_query);
             }
 
             $query = new WP_Query($args);
@@ -672,7 +749,7 @@ if (!class_exists('SPP_Public')) {
             }
 
             wp_reset_postdata();
-            wp_die($output);
+            wp_send_json_success(['html' => $output]);
         }
 
         /**
@@ -780,10 +857,12 @@ if (!class_exists('SPP_Public')) {
             $paged      = max(1, absint($_POST['paged'] ?? 1));
 
             $args = [
-                'post_type'      => 'player',
-                'post_status'    => 'publish',
-                'posts_per_page' => 12,
-                'paged'          => $paged,
+                'post_type'              => 'player',
+                'post_status'            => 'publish',
+                'has_password'           => false,
+                'posts_per_page'         => 12,
+                'paged'                  => $paged,
+                'update_post_term_cache' => false,
             ];
 
             if ($search !== '') {

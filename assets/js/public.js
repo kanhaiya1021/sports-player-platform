@@ -27,6 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
         body.append('nonce', SPP_Public.nonce);
         body.append('paged', String(paged));
 
+        grid.setAttribute('aria-busy', 'true');
         grid.style.opacity = '0.5';
         try {
             const res = await fetch(SPP_Public.ajax_url, { method: 'POST', body });
@@ -34,10 +35,17 @@ document.addEventListener('DOMContentLoaded', () => {
             if (data.success && data.data) {
                 grid.innerHTML = data.data.html || '';
                 if (countEl) {
-                    countEl.textContent = `Showing ${data.data.found} players`;
+                    const count = Number(data.data.found) || 0;
+                    const tpl = SPP_Public.i18n && SPP_Public.i18n.showing_players
+                        ? SPP_Public.i18n.showing_players
+                        : 'Showing %d players';
+                    countEl.textContent = tpl.replace('%d', count);
                 }
             }
+        } catch (err) {
+            // Network / JSON parse error — keep existing grid content
         } finally {
+            grid.setAttribute('aria-busy', 'false');
             grid.style.opacity = '1';
         }
     };

@@ -32,7 +32,6 @@ if (!class_exists('SPP_Frontend')) {
             add_filter('wp_sitemaps_posts_query_args', [$this, 'filter_sitemap_query_args'], 10, 2);
             add_action('template_redirect', [$this, 'handle_events_embed']);
             add_action('parse_request', [$this, 'parse_player_request'], 1);
-            add_filter('template_include', [$this, 'load_player_template']);
             add_action('pre_get_posts', [$this, 'maybe_handle_player_query'], 10, 1);
             $this->create_articles_post_type();
         }
@@ -74,17 +73,8 @@ if (!class_exists('SPP_Frontend')) {
 
             if ($query->is_post_type_archive(['player', 'team'])) {
                 $query->set('post_status', 'publish');
+                $query->set('has_password', false);
             }
-        }
-
-        public function load_player_template(string $template): string {
-            if (is_singular('player')) {
-                $plugin_template = SPP_PLUGIN_DIR . 'spp/player-profile.php';
-                if (file_exists($plugin_template)) {
-                    return $plugin_template;
-                }
-            }
-            return $template;
         }
 
         /**
@@ -124,8 +114,10 @@ if (!class_exists('SPP_Frontend')) {
             $site_name = get_bloginfo('name') ?: __('Sports Player Platform', 'sports-player-platform');
 
             if (is_post_type_archive(['player', 'team'])) {
+                global $wp_query;
                 $is_player   = is_post_type_archive('player');
                 $paged       = max(1, (int) get_query_var('paged'));
+                $max_pages   = $wp_query instanceof WP_Query ? max(1, (int) $wp_query->max_num_pages) : 1;
                 $canonical   = get_pagenum_link($paged);
                 $og_title    = ($is_player ? __('Player Directory', 'sports-player-platform') : __('Teams Directory', 'sports-player-platform')) . ' - ' . $site_name;
                 $description = $is_player
@@ -133,6 +125,12 @@ if (!class_exists('SPP_Frontend')) {
                     : __('Explore sports teams, rosters, and club profiles.', 'sports-player-platform');
 
                 echo '<link rel="canonical" href="' . esc_url($canonical) . '">' . "\n";
+                if ($paged > 1) {
+                    echo '<link rel="prev" href="' . esc_url(get_pagenum_link($paged - 1)) . '">' . "\n";
+                }
+                if ($paged < $max_pages) {
+                    echo '<link rel="next" href="' . esc_url(get_pagenum_link($paged + 1)) . '">' . "\n";
+                }
                 $this->output_social_meta('website', $og_title, $description, $canonical, '');
                 return;
             }
@@ -255,6 +253,7 @@ if (!class_exists('SPP_Frontend')) {
         public function filter_sitemap_query_args(array $args, string $post_type): array {
             if (in_array($post_type, ['player', 'team'], true)) {
                 $args['post_status'] = ['publish'];
+                $args['has_password'] = false;
             }
             return $args;
         }
@@ -301,9 +300,11 @@ if (!class_exists('SPP_Frontend')) {
 
         public function render_articles_list(int $limit = 10): string {
             $query = new WP_Query([
-                'post_type' => 'spp_article',
+                'post_type'      => 'spp_article',
                 'posts_per_page' => $limit,
-                'post_status' => 'publish',
+                'post_status'    => 'publish',
+                'no_found_rows'  => true,
+                'has_password'   => false,
             ]);
 
             if (!$query->have_posts()) {
@@ -313,15 +314,15 @@ if (!class_exists('SPP_Frontend')) {
             ob_start();
             ?>
             <div class="spp-articles-list">
-                <h1><?php esc_html_e('Latest Articles', 'sports-player-platform'); ?></h1>
+                <h2><?php esc_html_e('Latest Articles', 'sports-player-platform'); ?></h2>
                 <?php while ($query->have_posts()): $query->the_post(); ?>
                     <article class="spp-article">
-                        <h2><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h2>
+                        <h3><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></h3>
                         <div class="spp-article-content">
                             <?php the_excerpt(); ?>
                         </div>
                         <div class="spp-article-meta">
-                            <span><?php echo get_the_date(); ?></span>
+                            <span><?php echo esc_html(get_the_date(get_option('date_format'))); ?></span>
                         </div>
                     </article>
                 <?php endwhile; ?>

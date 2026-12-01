@@ -225,7 +225,7 @@ if (!class_exists('SPP_Admin')) {
             global $wpdb;
 
             // Handle search/filter
-            $search = isset($_GET['s']) ? sanitize_text_field($_GET['s']) : '';
+            $search = sanitize_text_field(wp_unslash($_GET['s'] ?? ''));
 
             $players = [];
             $players_query = new WP_Query([
@@ -943,7 +943,7 @@ if (!class_exists('SPP_Admin')) {
             check_ajax_referer('spp_public_nonce', 'nonce');
 
             if (!current_user_can('read')) {
-                wp_die(json_encode(['error' => 'Unauthorized']), 401);
+                wp_send_json_error(['error' => 'Unauthorized'], 403);
             }
 
             global $wpdb;
@@ -1037,7 +1037,7 @@ if (!class_exists('SPP_Admin')) {
             }
 
             wp_reset_postdata();
-            wp_die($output);
+            wp_send_json_success(['html' => $output]);
         }
 
         /**
@@ -1227,9 +1227,10 @@ if (!class_exists('SPP_Admin')) {
             ));
 
             $memberships_table = $wpdb->prefix . 'spp_memberships';
-            $active_paid = (int) $wpdb->get_var(
-                "SELECT COUNT(*) FROM {$memberships_table} WHERE status = 'active' AND type IN ('monthly', 'annual')"
-            );
+            $active_paid = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM {$memberships_table} WHERE status = %s AND type IN ('monthly', 'annual')",
+                'active'
+            ));
 
             echo '<p><strong>' . esc_html__('New Signups (7 Days):', 'sports-player-platform') . '</strong> ' . absint($new_users) . '</p>';
             echo '<p><strong>' . esc_html__('Active Paid Memberships:', 'sports-player-platform') . '</strong> ' . absint($active_paid) . '</p>';
@@ -1309,79 +1310,19 @@ if (!class_exists('SPP_Admin')) {
          */
         public function handle_admin_update_membership(): void {
             if (!current_user_can('manage_options')) {
-                wp_die(esc_html__('Unauthorized', 'sports-player-platform'));
+                wp_die(esc_html__('Unauthorized', 'sports-player-platform'), '', ['response' => 403]);
             }
             check_admin_referer('spp_admin_membership_action');
 
-            global $wpdb;
-            $table = $wpdb->prefix . 'spp_memberships';
-            $membership_id = isset($_POST['membership_id']) ? absint($_POST['membership_id']) : 0;
-            $user_id = isset($_POST['user_id']) ? absint($_POST['user_id']) : 0;
-            $sub_action = isset($_POST['sub_action']) ? sanitize_key(wp_unslash($_POST['sub_action'])) : '';
-            $redirect_base = admin_url('admin.php?page=spp-memberships');
-
-            if (!$membership_id || !$user_id) {
-                wp_safe_redirect(add_query_arg('spp_notice', 'error', $redirect_base));
-                exit;
-            }
-
-            if ($sub_action === 'change_plan') {
-                $new_plan = isset($_POST['new_plan']) ? sanitize_key(wp_unslash($_POST['new_plan'])) : 'free';
-                if (!in_array($new_plan, ['free', 'monthly', 'annual'], true)) {
-                    wp_safe_redirect(add_query_arg('spp_notice', 'error', $redirect_base));
-                    exit;
-                }
-                $expires_at = null;
-                if ($new_plan === 'monthly') {
-                    $expires_at = gmdate('Y-m-d H:i:s', strtotime('+1 month'));
-                } elseif ($new_plan === 'annual') {
-                    $expires_at = gmdate('Y-m-d H:i:s', strtotime('+1 year'));
-                }
-
-                $updated = $wpdb->update(
-                    $table,
-                    [
-                        'type' => $new_plan,
-                        'status' => 'active',
-                        'expires_at' => $expires_at,
-                        'payment_method' => $new_plan === 'free' ? null : 'manual',
-                    ],
-                    ['id' => $membership_id],
-                    ['%s', '%s', '%s', '%s'],
-                    ['%d']
-                );
-                $notice = $updated !== false ? 'updated' : 'error';
-            } elseif ($sub_action === 'extend_expiry') {
-                $row = $wpdb->get_row($wpdb->prepare("SELECT expires_at FROM {$table} WHERE id = %d", $membership_id), ARRAY_A);
-                $base_time = (!empty($row['expires_at']) && strtotime($row['expires_at']) > time())
-                    ? strtotime($row['expires_at'])
-                    : time();
-                $new_expiry = gmdate('Y-m-d H:i:s', strtotime('+30 days', $base_time));
-
-                $updated = $wpdb->update(
-                    $table,
-                    ['expires_at' => $new_expiry, 'status' => 'active'],
-                    ['id' => $membership_id],
-                    ['%s', '%s'],
-                    ['%d']
-                );
-                $notice = $updated !== false ? 'extended' : 'error';
-            } elseif ($sub_action === 'cancel') {
-                $updated = $wpdb->update(
-                    $table,
-                    ['status' => 'cancelled'],
-                    ['id' => $membership_id],
-                    ['%s'],
-                    ['%d']
-                );
-                $notice = $updated !== false ? 'cancelled' : 'error';
-            } else {
-                $notice = 'error';
-            }
-
-            wp_safe_redirect(add_query_arg('spp_notice', $notice, $redirect_base));
+            $membership_id = isset($_POST['membership_id']) && is_string($_POST['membership_id']) ? absint($_POST['membership_id']) : 0;
+            $user_id = isset($_POST['user_id']) && is_string($_POST['user_id']) ? absint($_POST['user_id']) : 0;
+            $action = isset($_POST['sub_action']) && is_string($_POST['sub_action']) ? sanitize_key(wp_unslash($_POST['sub_action'])) : '';
+            $plan = isset($_POST['new_plan']) && is_string($_POST['new_plan']) ? sanitize_key(wp_unslash($_POST['new_plan'])) : '';
+            $notice = SPP_Membership::get_instance()->admin_update($user_id, $membership_id, $action, $plan);
+            wp_safe_redirect(add_query_arg('spp_notice', $notice, admin_url('admin.php?page=spp-memberships')));
             exit;
         }
+
 
         /**
          * Render Messages Moderation admin page.
@@ -1466,9 +1407,8 @@ if (!class_exists('SPP_Admin')) {
 
             global $wpdb;
             $conv_table = $wpdb->prefix . 'spp_conversations';
-            $msg_table = $wpdb->prefix . 'spp_messages';
-            $conv_id = isset($_POST['conversation_id']) ? absint($_POST['conversation_id']) : 0;
-            $sub_action = isset($_POST['sub_action']) ? sanitize_key(wp_unslash($_POST['sub_action'])) : '';
+            $conv_id = isset($_POST['conversation_id']) && is_string($_POST['conversation_id']) ? absint($_POST['conversation_id']) : 0;
+            $sub_action = isset($_POST['sub_action']) && is_string($_POST['sub_action']) ? sanitize_key(wp_unslash($_POST['sub_action'])) : '';
             $redirect_base = admin_url('admin.php?page=spp-messages');
 
             if (!$conv_id) {
@@ -1483,9 +1423,7 @@ if (!class_exists('SPP_Admin')) {
                 $wpdb->update($conv_table, ['is_archived' => 0], ['id' => $conv_id], ['%d'], ['%d']);
                 $notice = 'unflagged';
             } elseif ($sub_action === 'delete') {
-                $wpdb->delete($msg_table, ['conversation_id' => $conv_id], ['%d']);
-                $wpdb->delete($conv_table, ['id' => $conv_id], ['%d']);
-                $notice = 'deleted';
+                $notice = SPP_Message_Store::delete_moderated($conv_id) ? 'deleted' : 'error';
             } else {
                 $notice = 'error';
             }
@@ -1503,56 +1441,86 @@ if (!class_exists('SPP_Admin')) {
             }
 
             global $wpdb;
-            $payments_table = $wpdb->prefix . 'spp_payment_logs';
-            $memberships_table = $wpdb->prefix . 'spp_memberships';
-            $views_table = $wpdb->prefix . 'spp_player_views';
-            $messages_table = $wpdb->prefix . 'spp_messages';
+            $payments_table      = $wpdb->prefix . 'spp_payment_logs';
+            $memberships_table   = $wpdb->prefix . 'spp_memberships';
+            $views_table         = $wpdb->prefix . 'spp_player_views';
+            $messages_table      = $wpdb->prefix . 'spp_messages';
             $conversations_table = $wpdb->prefix . 'spp_conversations';
 
-            $month_start = gmdate('Y-m-01 00:00:00');
-            $days_7_ago = gmdate('Y-m-d H:i:s', strtotime('-7 days'));
-            $days_14_ago = gmdate('Y-m-d H:i:s', strtotime('-14 days'));
-            $days_30_ago = gmdate('Y-m-d H:i:s', strtotime('-30 days'));
+            $month_start  = gmdate('Y-m-01 00:00:00');
+            $days_7_ago   = gmdate('Y-m-d H:i:s', strtotime('-7 days'));
+            $days_14_ago  = gmdate('Y-m-d H:i:s', strtotime('-14 days'));
+            $days_30_ago  = gmdate('Y-m-d H:i:s', strtotime('-30 days'));
 
-            $reports = [
-                'total_revenue' => (float) $wpdb->get_var("SELECT COALESCE(SUM(amount), 0) FROM {$payments_table} WHERE status = 'completed'"),
-                'month_revenue' => (float) $wpdb->get_var($wpdb->prepare(
-                    "SELECT COALESCE(SUM(amount), 0) FROM {$payments_table} WHERE status = 'completed' AND created_at >= %s",
-                    $month_start
-                )),
-                'active_paid' => (int) $wpdb->get_var("SELECT COUNT(*) FROM {$memberships_table} WHERE status = 'active' AND type IN ('monthly', 'annual')"),
-                'active_free' => (int) $wpdb->get_var("SELECT COUNT(*) FROM {$memberships_table} WHERE status = 'active' AND type = 'free'"),
-                'signups_7d' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->users} WHERE user_registered >= %s", $days_7_ago)),
-                'signups_30d' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->users} WHERE user_registered >= %s", $days_30_ago)),
-                'messages_30d' => (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$messages_table} WHERE is_deleted = 0 AND sent_at >= %s", $days_30_ago)),
-                'total_conversations' => (int) $wpdb->get_var("SELECT COUNT(*) FROM {$conversations_table}"),
-                'top_viewed_players' => $wpdb->get_results($wpdb->prepare(
-                    "SELECT v.player_id, p.post_title, COUNT(*) AS view_count
-                     FROM {$views_table} v
-                     LEFT JOIN {$wpdb->posts} p ON p.ID = v.player_id
-                     WHERE v.viewed_at >= %s
-                     GROUP BY v.player_id
-                     ORDER BY view_count DESC
-                     LIMIT 10",
-                    $days_30_ago
-                ), ARRAY_A),
-                'messages_per_day' => $wpdb->get_results($wpdb->prepare(
-                    "SELECT DATE(sent_at) AS msg_date, COUNT(*) AS msg_count
-                     FROM {$messages_table}
-                     WHERE is_deleted = 0 AND sent_at >= %s
-                     GROUP BY DATE(sent_at)
-                     ORDER BY msg_date DESC",
-                    $days_14_ago
-                ), ARRAY_A),
-                'recent_payments' => $wpdb->get_results(
-                    "SELECT l.*, u.user_email
-                     FROM {$payments_table} l
-                     LEFT JOIN {$wpdb->users} u ON u.ID = l.user_id
-                     ORDER BY l.id DESC
-                     LIMIT 20",
-                    ARRAY_A
-                ),
-            ];
+            // Cache reports for 5 minutes (busted on demand via transient delete).
+            $cache_key = 'spp_admin_reports_' . md5($month_start . $days_30_ago);
+            $reports   = get_transient($cache_key);
+
+            if ($reports === false) {
+                $reports = [
+                    'total_revenue' => (float) $wpdb->get_var($wpdb->prepare(
+                        "SELECT COALESCE(SUM(amount), 0) FROM {$payments_table} WHERE status = %s",
+                        'completed'
+                    )),
+                    'month_revenue' => (float) $wpdb->get_var($wpdb->prepare(
+                        "SELECT COALESCE(SUM(amount), 0) FROM {$payments_table} WHERE status = %s AND created_at >= %s",
+                        'completed',
+                        $month_start
+                    )),
+                    'active_paid' => (int) $wpdb->get_var($wpdb->prepare(
+                        "SELECT COUNT(*) FROM {$memberships_table} WHERE status = %s AND type IN ('monthly', 'annual')",
+                        'active'
+                    )),
+                    'active_free' => (int) $wpdb->get_var($wpdb->prepare(
+                        "SELECT COUNT(*) FROM {$memberships_table} WHERE status = %s AND type = %s",
+                        'active',
+                        'free'
+                    )),
+                    'signups_7d'  => (int) $wpdb->get_var($wpdb->prepare(
+                        "SELECT COUNT(*) FROM {$wpdb->users} WHERE user_registered >= %s",
+                        $days_7_ago
+                    )),
+                    'signups_30d' => (int) $wpdb->get_var($wpdb->prepare(
+                        "SELECT COUNT(*) FROM {$wpdb->users} WHERE user_registered >= %s",
+                        $days_30_ago
+                    )),
+                    'messages_30d' => (int) $wpdb->get_var($wpdb->prepare(
+                        "SELECT COUNT(*) FROM {$messages_table} WHERE is_deleted = 0 AND sent_at >= %s",
+                        $days_30_ago
+                    )),
+                    'total_conversations' => (int) $wpdb->get_var($wpdb->prepare(
+                        "SELECT COUNT(*) FROM {$conversations_table} WHERE 1 = %d",
+                        1
+                    )),
+                    'top_viewed_players' => $wpdb->get_results($wpdb->prepare(
+                        "SELECT v.player_id, p.post_title, COUNT(*) AS view_count
+                         FROM {$views_table} v
+                         LEFT JOIN {$wpdb->posts} p ON p.ID = v.player_id
+                         WHERE v.viewed_at >= %s
+                         GROUP BY v.player_id, p.post_title
+                         ORDER BY view_count DESC
+                         LIMIT 10",
+                        $days_30_ago
+                    ), ARRAY_A),
+                    'messages_per_day' => $wpdb->get_results($wpdb->prepare(
+                        "SELECT DATE(sent_at) AS msg_date, COUNT(*) AS msg_count
+                         FROM {$messages_table}
+                         WHERE is_deleted = 0 AND sent_at >= %s
+                         GROUP BY DATE(sent_at)
+                         ORDER BY msg_date DESC",
+                        $days_14_ago
+                    ), ARRAY_A),
+                    'recent_payments' => $wpdb->get_results($wpdb->prepare(
+                        "SELECT l.*, u.user_email
+                         FROM {$payments_table} l
+                         LEFT JOIN {$wpdb->users} u ON u.ID = l.user_id
+                         ORDER BY l.id DESC
+                         LIMIT %d",
+                        20
+                    ), ARRAY_A),
+                ];
+                set_transient($cache_key, $reports, 5 * MINUTE_IN_SECONDS);
+            }
 
             include SPP_PLUGIN_DIR . 'admin/views/reports.php';
         }

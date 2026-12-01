@@ -215,22 +215,45 @@ if (!class_exists('SPP_Recruiting')) {
         }
 
         public function create_recruiting_list(int $coach_id, string $name, string $description = '', string $sport = '', int $is_private = 1): int {
-            global $wpdb;
-
-            $table_name = $wpdb->prefix . 'spp_recruiting_lists';
-
-            $wpdb->insert(
-                $table_name,
-                [
-                    'coach_id'    => $coach_id,
-                    'name'        => sanitize_text_field($name),
-                    'description' => sanitize_textarea_field($description),
-                    'sport'       => sanitize_text_field($sport),
-                    'is_private'  => $is_private ? 1 : 0,
-                ]
+            $list_id = 0;
+            SPP_DB::with_lock(
+                'recruiting-user-' . $coach_id,
+                function () use ($coach_id, $name, $description, $sport, $is_private, &$list_id): bool {
+                    global $wpdb;
+                    if (!user_can($coach_id, 'manage_options')) {
+                        $plan = spp_get_user_membership($coach_id);
+                        if (!user_can($coach_id, 'create_recruiting_list') || ($plan['status'] ?? '') !== 'active'
+                            || !in_array($plan['type'], ['monthly', 'annual'], true)) {
+                            return false;
+                        }
+                        if ($plan['type'] === 'monthly') {
+                            $active_count = $wpdb->get_var($wpdb->prepare(
+                                'SELECT COUNT(*) FROM %i WHERE is_active = 1 AND (coach_user_id = %d OR (coach_user_id IS NULL AND coach_id = %d))',
+                                $wpdb->prefix . 'spp_recruiting_lists',
+                                $coach_id,
+                                $coach_id
+                            ));
+                            if ($active_count === null || (int) $active_count >= 5) {
+                                return false;
+                            }
+                        }
+                    }
+                    $saved = $wpdb->insert(
+                        $wpdb->prefix . 'spp_recruiting_lists',
+                        [
+                            'coach_id'    => $coach_id,
+                            'name'        => sanitize_text_field($name),
+                            'description' => sanitize_textarea_field($description),
+                            'sport'       => sanitize_text_field($sport),
+                            'is_private'  => $is_private ? 1 : 0,
+                        ],
+                        ['%d', '%s', '%s', '%s', '%d']
+                    );
+                    $list_id = $saved ? (int) $wpdb->insert_id : 0;
+                    return $list_id > 0;
+                }
             );
-
-            return (int) $wpdb->insert_id;
+            return $list_id;
         }
 
         public function get_recruiting_lists(int $coach_id): array {
@@ -336,7 +359,7 @@ if (!class_exists('SPP_Recruiting')) {
             $table = $wpdb->prefix . 'spp_player_views';
 
             return (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT COUNT(DISTINCT viewer_id) FROM {$table} WHERE player_id = %d AND viewer_role = 'spp_coach' AND viewed_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)",
+                "SELECT COUNT(DISTINCT viewer_id) FROM {$table} WHERE player_id = %d AND viewer_role = 'spp_coach' AND viewed_at >= DATE(NOW()) - INTERVAL DAY(NOW())-1 DAY",
                 $player_id
             ));
         }
@@ -353,14 +376,6 @@ if (!class_exists('SPP_Recruiting')) {
                 wp_send_json_error(['message' => __('List name is required.', 'sports-player-platform')], 400);
             }
 
-            // Enforce monthly plan 5 lists limit
-            if (!current_user_can('manage_options') && function_exists('spp_get_user_membership')) {
-                $membership = spp_get_user_membership($coach_id);
-                if (($membership['type'] ?? 'free') === 'monthly' && count($this->get_recruiting_lists($coach_id)) >= 5) {
-                    wp_send_json_error(['message' => __('Monthly plan allows up to 5 recruiting lists. Upgrade to Annual for unlimited lists.', 'sports-player-platform')], 403);
-                }
-            }
-
             $list_id = $this->create_recruiting_list(
                 $coach_id,
                 $name,
@@ -369,6 +384,9 @@ if (!class_exists('SPP_Recruiting')) {
                 !empty($_POST['is_private']) ? 1 : 0
             );
 
+            if (!$list_id) {
+                wp_send_json_error(['message' => __('Creating recruiting lists requires an active paid plan with an available list slot.', 'sports-player-platform')], 403);
+            }
             wp_send_json_success(['list_id' => $list_id]);
         }
 
@@ -462,7 +480,9 @@ if (!class_exists('SPP_Recruiting')) {
                 (string) $request->get_param('sport'),
                 $request->get_param('is_private') !== null ? (int) $request->get_param('is_private') : 1
             );
-            return new WP_REST_Response(['id' => $id], 201);
+            return $id
+                ? new WP_REST_Response(['id' => $id], 201)
+                : new WP_REST_Response(['error' => __('Creating recruiting lists requires an active paid plan with an available list slot.', 'sports-player-platform')], 403);
         }
 
         public function rest_add_player(WP_REST_Request $request): WP_REST_Response {
@@ -541,7 +561,7 @@ if (!class_exists('SPP_Recruiting')) {
                                     <tr>
                                         <td><?php echo esc_html($list['name']); ?></td>
                                         <td><?php echo esc_html($list['description']); ?></td>
-                                        <td><?php echo esc_html(date('Y-m-d', strtotime($list['created_at']))); ?></td>
+                                        <td><?php echo esc_html(wp_date(get_option('date_format', 'Y-m-d'), strtotime($list['created_at']))); ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
@@ -570,7 +590,7 @@ if (!class_exists('SPP_Recruiting')) {
                                 <?php foreach ($saved as $item): ?>
                                     <tr>
                                         <td><?php echo esc_html($item['player_name']); ?></td>
-                                        <td><?php echo esc_html(date('Y-m-d', strtotime($item['saved_at']))); ?></td>
+                                        <td><?php echo esc_html(wp_date(get_option('date_format', 'Y-m-d'), strtotime($item['saved_at']))); ?></td>
                                         <td><?php echo esc_html($item['notes']); ?></td>
                                         <td>
                                             <button class="button button-small spp-remove-saved"

@@ -446,6 +446,9 @@ final class SPP_Auth {
 		if ( 'paid' === $access ) {
 			$this->redirect( 'pricing' );
 		}
+		if ( 'messages_role' === $access ) {
+			return; // The messaging shortcode displays the role-specific plan information.
+		}
 		if ( 'forbidden' === $access ) {
 			$this->deny();
 		}
@@ -467,6 +470,7 @@ final class SPP_Auth {
 		return match ( $access ) {
 			'login'      => '<p>' . esc_html__( 'Sign in to access this section.', 'sports-player-platform' ) . ' <a href="' . esc_url( spp_page_url( 'login' ) ) . '">' . esc_html__( 'Log In', 'sports-player-platform' ) . '</a></p>',
 			'paid'       => '<p>' . esc_html__( 'This section requires an active paid membership.', 'sports-player-platform' ) . ' <a href="' . esc_url( spp_page_url( 'pricing' ) ) . '">' . esc_html__( 'View Plans', 'sports-player-platform' ) . '</a></p>',
+			'messages_role' => SPP_Messaging::access_notice(),
 			'forbidden'  => '<p>' . esc_html__( 'Your account cannot access this section.', 'sports-player-platform' ) . '</p>',
 			default      => $output,
 		};
@@ -482,6 +486,12 @@ final class SPP_Auth {
 		if ( ! is_user_logged_in() || SPP_Auth_Verification::is_pending( get_current_user_id() ) ) {
 			return 'login';
 		}
+		if ( 'dashboard/messages' === $path ) {
+			if ( '' === SPP_Messaging::role( get_current_user_id() ) ) {
+				return 'messages_role';
+			}
+			return SPP_Messaging::paid( get_current_user_id() ) ? '' : 'paid';
+		}
 		if ( current_user_can( 'manage_options' ) ) {
 			return '';
 		}
@@ -490,13 +500,12 @@ final class SPP_Auth {
 			'dashboard/edit-profile' => 'edit_own_profile',
 			'dashboard/shortlist'    => 'view_saved_players',
 			'dashboard/recruiting'   => 'create_recruiting_list',
-			'dashboard/messages'     => 'send_messages',
 			default                  => 'read',
 		};
 		if ( ! current_user_can( $capability ) ) {
 			return 'forbidden';
 		}
-		return 'dashboard/messages' === $path && ! spp_user_has_membership( get_current_user_id(), 'paid' ) ? 'paid' : '';
+		return '';
 	}
 
 	/**
@@ -723,6 +732,7 @@ final class SPP_Auth {
 	 * @param string  $subject Email subject.
 	 * @param string  $intro   Localized instructions.
 	 * @param string  $url     Account action URL.
+	 * @param string  $template Optional email template key.
 	 * @return bool Whether WordPress accepted the email.
 	 */
 	private function mail_link( WP_User $user, string $subject, string $intro, string $url, string $template = '' ): bool {

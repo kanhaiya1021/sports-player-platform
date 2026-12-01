@@ -155,6 +155,9 @@ final class SPP_Plugin {
 		require_once SPP_PLUGIN_DIR . 'includes/messaging/class-spp-messaging.php';
 		require_once SPP_PLUGIN_DIR . 'includes/recruiting/class-spp-recruiting.php';
 		require_once SPP_PLUGIN_DIR . 'includes/dashboard/class-spp-dashboard.php';
+		require_once SPP_PLUGIN_DIR . 'includes/dashboard/class-spp-dashboard-profile.php';
+		require_once SPP_PLUGIN_DIR . 'includes/dashboard/class-spp-dashboard-media.php';
+		require_once SPP_PLUGIN_DIR . 'includes/dashboard/class-spp-dashboard-billing.php';
 		require_once SPP_PLUGIN_DIR . 'includes/email/class-spp-email.php';
 		require_once SPP_PLUGIN_DIR . 'includes/settings/class-spp-settings.php';
 

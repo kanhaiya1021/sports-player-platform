@@ -9,6 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Validate and persist a player's dashboard submission.
+ */
 final class SPP_Dashboard_Profile {
 
 	public const TABS = array(
@@ -19,8 +22,17 @@ final class SPP_Dashboard_Profile {
 	);
 
 	private const COMPLETION_FIELDS = array(
-		'player_name', 'bio', 'date_of_birth', 'location', 'photo_url', 'sport',
-		'playing_position', 'height', 'weight', 'graduation_year', 'school',
+		'player_name',
+		'bio',
+		'date_of_birth',
+		'location',
+		'photo_url',
+		'sport',
+		'playing_position',
+		'height',
+		'weight',
+		'graduation_year',
+		'school',
 	);
 
 	/**
@@ -45,11 +57,12 @@ final class SPP_Dashboard_Profile {
 			$data[ $key ] = is_scalar( $value ) ? (string) $value : '';
 		}
 
-		$data['sport']        = $data['sport'] ?: (string) get_user_meta( $user_id, 'spp_sport', true );
-		$data['photo_url']    = ( $post ? get_the_post_thumbnail_url( $post_id, 'medium' ) : false ) ?: $data['avatar_url'];
-		$data['revision']     = hash( 'sha256', serialize( array( $post_id, $data ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Local data used as a revision fingerprint.
-		$data['gallery']      = self::gallery( $data['image_gallery'] );
-		$data['completion']   = self::completion( $data );
+		$thumbnail          = $post ? get_the_post_thumbnail_url( $post_id, 'medium' ) : false;
+		$data['sport']      = '' !== $data['sport'] ? $data['sport'] : (string) get_user_meta( $user_id, 'spp_sport', true );
+		$data['photo_url']  = $thumbnail ? $thumbnail : $data['avatar_url'];
+		$data['revision']   = hash( 'sha256', (string) wp_json_encode( array( $post_id, $data ) ) );
+		$data['gallery']    = self::gallery( $data['image_gallery'] );
+		$data['completion'] = self::completion( $data );
 
 		return $data;
 	}
@@ -117,6 +130,7 @@ final class SPP_Dashboard_Profile {
 				return SPP_DB::with_lock(
 					'player-profile-' . $post->ID,
 					static function () use ( $user_id, $post, $input, $files, &$result ): bool {
+						clean_post_cache( $post->ID );
 						$current = get_post( $post->ID );
 						if ( ! $current || 'trash' === $current->post_status || ! current_user_can( 'edit_own_profile', $post->ID ) ) {
 							$result = new WP_Error( 'spp_profile_forbidden', __( 'This player profile is no longer available to edit.', 'sports-player-platform' ), 403 );
@@ -147,10 +161,18 @@ final class SPP_Dashboard_Profile {
 			return new WP_Error( 'spp_profile_changed', __( 'The profile changed while you were editing. Reload it before saving again.', 'sports-player-platform' ), 409 );
 		}
 
-		$name = sanitize_text_field( self::value( $input, 'player_name' ) ?? '' );
-		$bio  = wp_kses_post( self::value( $input, 'bio' ) ?? '' );
+		$name    = sanitize_text_field( self::value( $input, 'player_name' ) ?? '' );
+		$raw_bio = isset( $input['bio'] ) && is_string( $input['bio'] ) ? self::line_endings( $input['bio'] ) : null;
+		$bio     = null !== $raw_bio && self::line_endings( $previous['bio'] ) !== $raw_bio ? wp_kses_post( $raw_bio ) : $previous['bio'];
 		if ( '' === $name ) {
-			return new WP_Error( 'spp_name_required', __( 'Enter the player’s name.', 'sports-player-platform' ), array( 'status' => 400, 'fields' => array( 'player_name' ) ) );
+			return new WP_Error(
+				'spp_name_required',
+				__( 'Enter the player’s name.', 'sports-player-platform' ),
+				array(
+					'status' => 400,
+					'fields' => array( 'player_name' ),
+				)
+			);
 		}
 
 		$fields = self::profile_fields( $input, $previous );
@@ -160,7 +182,31 @@ final class SPP_Dashboard_Profile {
 
 		$remove_gallery = array_filter( (array) ( $input['spp_remove_gallery'] ?? array() ), 'is_string' );
 		$gallery        = array_diff_key( $previous['gallery'], array_fill_keys( $remove_gallery, true ) );
-		$uploads        = SPP_Dashboard_Media::upload( $files, max( 0, SPP_Dashboard_Media::MAX_GALLERY - count( $gallery ) ) );
+		$new_urls       = SPP_Player_Profile::urls( self::value( $input, 'spp_gallery_urls' ) ?? '' );
+		if ( in_array( null, $new_urls, true ) ) {
+			return new WP_Error(
+				'spp_gallery_url',
+				__( 'Enter a complete HTTP or HTTPS URL for each gallery photo.', 'sports-player-platform' ),
+				array(
+					'status' => 400,
+					'fields' => array( 'spp_gallery_urls' ),
+				)
+			);
+		}
+		foreach ( $new_urls as $url ) {
+			$gallery[ hash( 'sha256', $url ) ] = $url;
+		}
+		if ( count( $gallery ) > max( count( $previous['gallery'] ), SPP_Dashboard_Media::MAX_GALLERY ) ) {
+			return new WP_Error(
+				'spp_gallery_count',
+				__( 'Remove some existing gallery photos before adding more.', 'sports-player-platform' ),
+				array(
+					'status' => 400,
+					'fields' => array( 'spp_gallery_urls' ),
+				)
+			);
+		}
+		$uploads = SPP_Dashboard_Media::upload( $files, max( 0, SPP_Dashboard_Media::MAX_GALLERY - count( $gallery ) ) );
 		if ( is_wp_error( $uploads ) ) {
 			return $uploads;
 		}
@@ -191,7 +237,7 @@ final class SPP_Dashboard_Profile {
 			$changes['ID'] = $post->ID;
 		}
 
-		$saved = self::persist( $changes, $fields, $uploads, $photo_id, $remove_photo, $post );
+		$saved = self::persist( $changes, $fields, $uploads, $photo_id, $remove_photo || isset( $fields['avatar_url'] ), $post );
 		if ( is_wp_error( $saved ) ) {
 			return $saved;
 		}
@@ -211,12 +257,13 @@ final class SPP_Dashboard_Profile {
 		$fields      = array();
 		$invalid     = array();
 
-		foreach ( array_merge( ...array_values( self::TABS ) ) as $key ) {
+		foreach ( array_merge( array( 'avatar_url' ), ...array_values( self::TABS ) ) as $key ) {
 			if ( ! array_key_exists( $key, $input ) ) {
 				continue;
 			}
 			$raw = self::value( $input, $key );
-			if ( $raw === trim( $previous[ $key ] ) ) {
+			$old = trim( self::line_endings( $previous[ $key ] ) );
+			if ( $old === $raw ) {
 				continue;
 			}
 
@@ -230,7 +277,7 @@ final class SPP_Dashboard_Profile {
 
 			if ( null === $value ) {
 				$invalid[ $key ] = $definitions[ $key ]['label'];
-			} else {
+			} elseif ( $old !== $value ) {
 				$fields[ $key ] = $value;
 			}
 		}
@@ -243,7 +290,10 @@ final class SPP_Dashboard_Profile {
 					__( 'Check the values for %s.', 'sports-player-platform' ),
 					implode( ', ', $invalid )
 				),
-				array( 'status' => 400, 'fields' => array_keys( $invalid ) )
+				array(
+					'status' => 400,
+					'fields' => array_keys( $invalid ),
+				)
 			);
 		}
 
@@ -263,7 +313,7 @@ final class SPP_Dashboard_Profile {
 	 */
 	private static function persist( array $changes, array $fields, array $uploads, int $photo_id, bool $remove_photo, ?WP_Post $previous ): int|WP_Error {
 		$error = new WP_Error( 'spp_profile_save_failed', __( 'WordPress could not save the profile. Try again or contact the site administrator.', 'sports-player-platform' ), 500 );
-		$id    = wp_insert_post( wp_slash( $changes ), true );
+		$id    = $previous ? wp_update_post( wp_slash( $changes ), true ) : wp_insert_post( wp_slash( $changes ), true );
 		if ( ! $id || is_wp_error( $id ) ) {
 			SPP_Dashboard_Media::discard( $uploads );
 			return $error;
@@ -284,7 +334,13 @@ final class SPP_Dashboard_Profile {
 
 		foreach ( $uploads as $ids ) {
 			foreach ( $ids as $attachment ) {
-				if ( ! wp_update_post( array( 'ID' => $attachment, 'post_parent' => $id ), true ) || $id !== wp_get_post_parent_id( $attachment ) ) {
+				if ( ! wp_update_post(
+					array(
+						'ID'          => $attachment,
+						'post_parent' => $id,
+					),
+					true
+				) || wp_get_post_parent_id( $attachment ) !== $id ) {
 					$failed[] = 'attachment';
 					break 2;
 				}
@@ -341,6 +397,7 @@ final class SPP_Dashboard_Profile {
 			'completion'   => $profile['completion'],
 			'revision'     => $profile['revision'],
 			'photo_url'    => esc_url_raw( $profile['photo_url'], array( 'http', 'https' ) ),
+			'avatar_url'   => esc_url_raw( $profile['avatar_url'], array( 'http', 'https' ) ),
 			'media_html'   => SPP_Dashboard::template( 'profile-media', array( 'profile' => $profile ) ),
 		);
 	}
@@ -367,6 +424,16 @@ final class SPP_Dashboard_Profile {
 	 * @return string|null
 	 */
 	private static function value( array $input, string $key ): ?string {
-		return is_string( $input[ $key ] ?? null ) ? trim( $input[ $key ] ) : null;
+		return is_string( $input[ $key ] ?? null ) ? trim( self::line_endings( $input[ $key ] ) ) : null;
+	}
+
+	/**
+	 * Use the same line endings for browser form submissions and stored metadata.
+	 *
+	 * @param string $value Submitted or stored text.
+	 * @return string
+	 */
+	private static function line_endings( string $value ): string {
+		return str_replace( array( "\r\n", "\r" ), "\n", $value );
 	}
 }

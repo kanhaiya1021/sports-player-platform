@@ -1,18 +1,44 @@
 <?xml version="1.0"?>
 <ruleset name="Sports Player Platform">
-	<description>WordPress coding standards for the foundation and authentication modules.</description>
+	<description>WordPress coding standards for the foundation, authentication, dashboard, payments, and messaging.</description>
 	<file>sports-player-platform.php</file>
 	<file>uninstall.php</file>
 	<file>includes/functions.php</file>
 	<file>includes/database/</file>
 	<file>includes/auth/</file>
+	<file>includes/dashboard/</file>
+	<file>includes/membership/</file>
+	<file>includes/messaging/</file>
+	<file>includes/payment/</file>
 	<file>templates/auth/</file>
+	<file>templates/dashboard/dashboard.php</file>
+	<file>templates/dashboard/edit-profile.php</file>
+	<file>templates/dashboard/membership.php</file>
+	<file>templates/dashboard/messages.php</file>
+	<file>templates/dashboard/message-form.php</file>
+	<file>templates/dashboard/message-notifications.php</file>
+	<file>templates/dashboard/nav.php</file>
+	<file>templates/dashboard/profile-media.php</file>
+	<file>templates/dashboard/shortlist.php</file>
+	<file>templates/membership/</file>
+	<file>templates/email/new-message.php</file>
 	<file>modules/core/class-spp-plugin.php</file>
 	<file>modules/core/class-spp-content-types.php</file>
 	<file>modules/core/class-spp-pages.php</file>
 	<arg name="extensions" value="php"/>
 	<config name="minimum_supported_wp_version" value="6.2"/>
 	<rule ref="WordPress"/>
+	<rule ref="WordPress.WP.Capabilities">
+		<properties>
+			<property name="custom_capabilities" type="array">
+				<element value="create_recruiting_list"/>
+				<element value="edit_own_profile"/>
+				<element value="send_messages"/>
+				<element value="view_saved_players"/>
+				<element value="view_contact_info"/>
+			</property>
+		</properties>
+	</rule>
 	<rule ref="WordPress.WP.I18n">
 		<properties>
 			<property name="text_domain" type="array">

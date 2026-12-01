@@ -49,9 +49,7 @@ get_header();
         $gallery          = (string) get_post_meta($player_id, 'image_gallery', true);
         $video_url        = (string) get_post_meta($player_id, 'videos_highlights', true);
 
-        $author_id        = (int) get_post_field('post_author', $player_id);
-        $author           = $author_id ? get_userdata($author_id) : null;
-        $is_paid          = is_user_logged_in() && (current_user_can('manage_options') || (function_exists('spp_user_has_membership') && spp_user_has_membership(get_current_user_id(), 'paid')));
+        $author_id        = SPP_Player_Profile::owner_id(get_post($player_id));
         $is_coach         = is_user_logged_in() && (current_user_can('create_recruiting_list') || current_user_can('manage_options'));
         $can_save         = is_user_logged_in() && (current_user_can('view_saved_players') || current_user_can('manage_options'));
 
@@ -214,21 +212,10 @@ get_header();
 
             <!-- Sidebar -->
             <aside class="spp-profile-sidebar">
-                <?php if ($is_paid && $author): ?>
+                <?php require SPP_PLUGIN_DIR . 'templates/membership/player-contact.php'; ?>
+                <?php if ($author_id && current_user_can('send_messages') && spp_user_has_membership(get_current_user_id(), 'paid')): ?>
                     <div class="spp-box spp-contact-info">
-                        <h3>Contact Info</h3>
-                        <p><strong>Email:</strong> <?php echo esc_html($author->user_email); ?></p>
-                        <?php if ($recruiting_info): ?>
-                            <p><strong>Recruiting:</strong></p>
-                            <p><?php echo nl2br(esc_html($recruiting_info)); ?></p>
-                        <?php endif; ?>
                         <?php echo do_shortcode('[spp_message_form recipient_id="' . $author_id . '"]'); ?>
-                    </div>
-                <?php elseif (!$is_paid): ?>
-                    <div class="spp-box spp-contact-blur">
-                        <h3>Full Contact Info</h3>
-                        <p class="spp-blur-text">Contact details available with premium membership.</p>
-                        <a href="<?php echo esc_url(home_url('/pricing/')); ?>" class="spp-btn-secondary">View Pricing</a>
                     </div>
                 <?php endif; ?>
 

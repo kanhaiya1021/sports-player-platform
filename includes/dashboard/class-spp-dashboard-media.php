@@ -9,10 +9,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Validate uploads and generate player media previews.
+ */
 final class SPP_Dashboard_Media {
 
-	public const MAX_GALLERY = 12;
-	public const MAX_UPLOADS = 4;
+	public const MAX_GALLERY  = 12;
+	public const MAX_UPLOADS  = 4;
 	private const IMAGE_TYPES = array(
 		'jpg|jpeg|jpe' => 'image/jpeg',
 		'png'          => 'image/png',
@@ -56,7 +59,7 @@ final class SPP_Dashboard_Media {
 				foreach ( array( 'name', 'tmp_name', 'size', 'type' ) as $key ) {
 					$file[ $key ] = is_array( $error ) ? ( $group[ $key ][ $index ] ?? null ) : ( $group[ $key ] ?? null );
 				}
-				$file['error'] = $code;
+				$file['error']      = $code;
 				$groups[ $field ][] = $file;
 			}
 		}
@@ -84,15 +87,18 @@ final class SPP_Dashboard_Media {
 		foreach ( $groups as $field => $images ) {
 			foreach ( $images as $file ) {
 				// WordPress's native upload API accepts the key of a single $_FILES entry.
-				$file_key           = 'spp_dashboard_image';
-				$file['name']       = 'spp-' . wp_generate_uuid4() . '.' . strtolower( pathinfo( $file['name'], PATHINFO_EXTENSION ) );
+				$file_key            = 'spp_dashboard_image';
+				$file['name']        = 'spp-' . wp_generate_uuid4() . '.' . strtolower( pathinfo( $file['name'], PATHINFO_EXTENSION ) );
 				$_FILES[ $file_key ] = $file;
 				try {
 					$id = media_handle_upload(
 						$file_key,
 						0,
 						array( 'post_title' => __( 'Player photo', 'sports-player-platform' ) ),
-						array( 'test_form' => false, 'mimes' => self::IMAGE_TYPES )
+						array(
+							'test_form' => false,
+							'mimes'     => self::IMAGE_TYPES,
+						)
 					);
 				} finally {
 					unset( $_FILES[ $file_key ] );

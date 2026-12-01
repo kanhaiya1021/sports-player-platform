@@ -1,897 +1,806 @@
 <?php
 /**
- * Messaging System Class
+ * Paid direct messaging routes and views.
  *
- * Handles coach-player conversations, monthly plan limits,
- * REST API endpoints, AJAX polling, and in-app/email notifications.
+ * @package Sports_Player_Platform
  */
 
-if (!defined('ABSPATH')) {
-    exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 
-if (!class_exists('SPP_Messaging')) {
-
-    final class SPP_Messaging {
-
-        private static $instance = null;
-
-        const STATUS_SENT = 'sent';
-        const STATUS_READ = 'read';
-        const MONTHLY_PLAN_LIMIT = 50;
-
-        // WebSocket token TTL (seconds) and HMAC algorithm.
-        const WS_TOKEN_TTL  = 60;
-        const WS_TOKEN_ALGO = 'sha256';
-
-        public static function get_instance(): self {
-            if (null === self::$instance) {
-                self::$instance = new self();
-            }
-            return self::$instance;
-        }
-
-        private function __construct() {
-            $this->init_hooks();
-        }
-
-        private function init_hooks(): void {
-            add_shortcode('spp_messages', [$this, 'render_messages_page']);
-            add_shortcode('spp_message_form', [$this, 'render_message_form']);
-
-            add_action('wp_enqueue_scripts', [$this, 'enqueue_assets']);
-            add_action('rest_api_init', [$this, 'register_rest_routes']);
-
-            add_action('wp_ajax_spp_send_message', [$this, 'ajax_send_message']);
-            add_action('wp_ajax_spp_fetch_messages', [$this, 'ajax_fetch_messages']);
-            add_action('wp_ajax_spp_mark_notifications_read', [$this, 'ajax_mark_notifications_read']);
-            add_action('wp_ajax_spp_ws_token', [$this, 'ajax_ws_token']);
-        }
-
-        public function create_messaging_tables(): void {
-            if (class_exists('SPP_DB')) {
-                SPP_DB::get_instance()->create_tables();
-            }
-        }
-
-        /**
-         * Enqueue messaging CSS/JS on messages page.
-         */
-        public function enqueue_assets(): void {
-            if (!is_user_logged_in()) {
-                return;
-            }
-
-            $request_path = trim((string) parse_url(add_query_arg([]), PHP_URL_PATH), '/');
-            global $post;
-            $has_shortcode = ($post instanceof WP_Post) && (
-                has_shortcode($post->post_content, 'spp_messages') ||
-                has_shortcode($post->post_content, 'spp_message_form')
-            );
-
-            if ($request_path !== 'dashboard/messages' && !$has_shortcode && strpos($request_path, 'dashboard') !== 0) {
-                return;
-            }
-
-            wp_enqueue_style('spp-dashboard', SPP_PLUGIN_URL . 'assets/css/dashboard.css', [], SPP_VERSION);
-            wp_enqueue_style('spp-messaging', SPP_PLUGIN_URL . 'assets/css/messaging.css', ['spp-dashboard'], SPP_VERSION);
-            wp_enqueue_script('spp-messaging', SPP_PLUGIN_URL . 'assets/js/messaging.js', [], SPP_VERSION, true);
-
-            $ws      = $this->get_ws_settings();
-            $user_id = get_current_user_id();
-            $ws_data = [
-                'ajaxUrl'       => admin_url('admin-ajax.php'),
-                'nonce'         => wp_create_nonce('spp_messaging_nonce'),
-                'wsTokenNonce'  => wp_create_nonce('spp_ws_token_nonce'),
-                'currentUserId' => $user_id,
-                'pollInterval'  => 5000,
-                'wsEnabled'     => false,
-                'wsUrl'         => '',
-                'wsToken'       => '',
-                'i18n'          => [
-                    'sending'    => __('Sending...', 'sports-player-platform'),
-                    'send'       => __('Send Message', 'sports-player-platform'),
-                    'error'      => __('Unable to send message.', 'sports-player-platform'),
-                    'connecting' => __('Connecting real-time messaging…', 'sports-player-platform'),
-                    'offline'    => __('Real-time disconnected. Using periodic refresh.', 'sports-player-platform'),
-                    'sendError'  => __('Could not send message. Please try again.', 'sports-player-platform'),
-                ],
-            ];
-
-            if ($ws['enabled']) {
-                $ws_data['wsEnabled'] = true;
-                $ws_data['wsUrl']     = $ws['url'];
-                $ws_data['wsToken']   = $this->generate_ws_token($user_id);
-            }
-
-            wp_localize_script('spp-messaging', 'sppMessaging', $ws_data);
-        }
-
-        /**
-         * Register REST API routes for messaging & notifications.
-         */
-        public function register_rest_routes(): void {
-            register_rest_route('spp/v1', '/messages', [
-                [
-                    'methods'             => 'GET',
-                    'callback'            => [$this, 'rest_get_conversations'],
-                    'permission_callback' => [$this, 'rest_permission_check'],
-                ],
-                [
-                    'methods'             => 'POST',
-                    'callback'            => [$this, 'rest_send_message'],
-                    'permission_callback' => [$this, 'rest_permission_check'],
-                ],
-            ]);
-
-            register_rest_route('spp/v1', '/messages/(?P<id>\d+)', [
-                'methods'             => 'GET',
-                'callback'            => [$this, 'rest_get_thread'],
-                'permission_callback' => [$this, 'rest_permission_check'],
-            ]);
-
-            register_rest_route('spp/v1', '/notifications', [
-                'methods'             => 'GET',
-                'callback'            => [$this, 'rest_get_notifications'],
-                'permission_callback' => static fn(): bool => is_user_logged_in(),
-            ]);
-
-            register_rest_route('spp/v1', '/notifications/read', [
-                'methods'             => 'POST',
-                'callback'            => [$this, 'rest_mark_notifications_read'],
-                'permission_callback' => static fn(): bool => is_user_logged_in(),
-            ]);
-        }
-
-        public function rest_permission_check(): bool {
-            if (!is_user_logged_in()) {
-                return false;
-            }
-            $user_id = get_current_user_id();
-            return current_user_can('manage_options') || (
-                current_user_can('send_messages') &&
-                function_exists('spp_user_has_membership') &&
-                spp_user_has_membership($user_id, 'paid')
-            );
-        }
-
-        /**
-         * Check whether a user is allowed to send a message right now (role, paid plan, monthly quota).
-         *
-         * @return true|WP_Error
-         */
-        public function can_send_message(int $user_id, bool $is_new_conversation = false) {
-            if (user_can($user_id, 'manage_options')) {
-                return true;
-            }
-
-            $user = get_userdata($user_id);
-            if (!$user) {
-                return new WP_Error('invalid_user', __('Invalid user account.', 'sports-player-platform'));
-            }
-
-            if (in_array('spp_parent', $user->roles, true)) {
-                return new WP_Error('role_restricted', __('Parent accounts cannot send direct messages. Upgrade a Coach or Player account to message.', 'sports-player-platform'));
-            }
-
-            if (!user_can($user_id, 'send_messages')) {
-                return new WP_Error('no_permission', __('You do not have permission to send messages.', 'sports-player-platform'));
-            }
-
-            if (!function_exists('spp_user_has_membership') || !spp_user_has_membership($user_id, 'paid')) {
-                return new WP_Error('paid_required', __('An active Monthly or Annual membership is required to send messages.', 'sports-player-platform'));
-            }
-
-            if ($is_new_conversation && in_array('spp_player', $user->roles, true)) {
-                return new WP_Error('player_reply_only', __('Players can reply to conversations initiated by coaches.', 'sports-player-platform'));
-            }
-
-            // Enforce monthly plan 50 messages/month limit
-            $membership = function_exists('spp_get_user_membership') ? spp_get_user_membership($user_id) : null;
-            if ($membership && ($membership['type'] ?? '') === 'monthly') {
-                $sent_this_month = $this->get_monthly_sent_count($user_id);
-                if ($sent_this_month >= self::MONTHLY_PLAN_LIMIT) {
-                    return new WP_Error('quota_exceeded', __('You have reached your 50 messages/month limit. Upgrade to Annual for unlimited messaging.', 'sports-player-platform'));
-                }
-            }
-
-            return true;
-        }
-
-        /**
-         * Count messages sent by user in the current calendar month.
-         */
-        public function get_monthly_sent_count(int $user_id): int {
-            global $wpdb;
-            $table = $wpdb->prefix . 'spp_messages';
-
-            return (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT COUNT(*) FROM {$table} WHERE sender_id = %d AND MONTH(sent_at) = MONTH(CURRENT_DATE()) AND YEAR(sent_at) = YEAR(CURRENT_DATE())",
-                $user_id
-            ));
-        }
-
-        /**
-         * Start a new conversation (or send to recipients).
-         */
-        public function send_message(int $sender_id, array $recipient_ids, string $subject, string $message): int {
-            global $wpdb;
-
-            $conversations_table = $wpdb->prefix . 'spp_conversations';
-            $messages_table      = $wpdb->prefix . 'spp_messages';
-            $recipient_ids       = array_values(array_unique(array_filter(array_map('absint', $recipient_ids))));
-
-            if (empty($recipient_ids)) {
-                return 0;
-            }
-
-            $participant_str = implode(',', $recipient_ids);
-            $wpdb->insert($conversations_table, [
-                'subject'         => sanitize_text_field($subject),
-                'sender_id'       => $sender_id,
-                'participant_ids' => $participant_str,
-            ]);
-
-            $conversation_id = (int) $wpdb->insert_id;
-            if (!$conversation_id) {
-                return 0;
-            }
-
-            foreach ($recipient_ids as $recipient_id) {
-                $wpdb->insert($messages_table, [
-                    'conversation_id' => $conversation_id,
-                    'sender_id'       => $sender_id,
-                    'recipient_id'    => $recipient_id,
-                    'message'         => wp_kses_post($message),
-                ]);
-
-                $this->notify_recipient($sender_id, $recipient_id, $conversation_id, $subject);
-            }
-
-            // Push message event to WS relay (all participants).
-            $user_ids = array_unique(array_merge([$sender_id], $recipient_ids));
-            $this->push_realtime_event([
-                'event'    => 'message',
-                'user_ids' => $user_ids,
-                'payload'  => [
-                    'conversation_id' => $conversation_id,
-                    'sender_id'       => $sender_id,
-                ],
-            ]);
-
-            return $conversation_id;
-        }
-
-        /**
-         * Reply to an existing conversation.
-         *
-         * @return int|WP_Error Message ID or WP_Error.
-         */
-        public function reply_to_conversation(int $conversation_id, int $sender_id, string $message) {
-            global $wpdb;
-
-            if (!$this->can_user_access_conversation($sender_id, $conversation_id)) {
-                return new WP_Error('forbidden', __('You do not have access to this conversation.', 'sports-player-platform'));
-            }
-
-            $can_send = $this->can_send_message($sender_id, false);
-            if (is_wp_error($can_send)) {
-                return $can_send;
-            }
-
-            $conversations_table = $wpdb->prefix . 'spp_conversations';
-            $messages_table      = $wpdb->prefix . 'spp_messages';
-
-            $conv = $wpdb->get_row($wpdb->prepare(
-                "SELECT * FROM {$conversations_table} WHERE id = %d",
-                $conversation_id
-            ), ARRAY_A);
-
-            if (!$conv) {
-                return new WP_Error('not_found', __('Conversation not found.', 'sports-player-platform'));
-            }
-
-            $participants = array_map('absint', explode(',', (string) $conv['participant_ids']));
-            $participants[] = (int) $conv['sender_id'];
-            $recipients = array_values(array_unique(array_filter($participants, static fn(int $id): bool => $id > 0 && $id !== $sender_id)));
-
-            if (empty($recipients)) {
-                $recipients = [(int) $conv['sender_id']];
-            }
-
-            $inserted_id = 0;
-            foreach ($recipients as $recipient_id) {
-                $wpdb->insert($messages_table, [
-                    'conversation_id' => $conversation_id,
-                    'sender_id'       => $sender_id,
-                    'recipient_id'    => $recipient_id,
-                    'message'         => wp_kses_post($message),
-                ]);
-                $inserted_id = (int) $wpdb->insert_id;
-                $this->notify_recipient($sender_id, $recipient_id, $conversation_id, (string) $conv['subject']);
-            }
-
-            $wpdb->update(
-                $conversations_table,
-                ['updated_at' => current_time('mysql')],
-                ['id' => $conversation_id]
-            );
-
-            // Push message event to WS relay (all participants).
-            $user_ids = array_unique(array_merge([$sender_id], $recipients));
-            $this->push_realtime_event([
-                'event'    => 'message',
-                'user_ids' => $user_ids,
-                'payload'  => [
-                    'conversation_id' => $conversation_id,
-                    'sender_id'       => $sender_id,
-                ],
-            ]);
-
-            return $inserted_id;
-        }
-
-        /**
-         * Get user's conversations with unread count and last message preview.
-         */
-        public function get_user_conversations(int $user_id, int $limit = 50): array {
-            global $wpdb;
-
-            $conversations_table = $wpdb->prefix . 'spp_conversations';
-            $messages_table      = $wpdb->prefix . 'spp_messages';
-
-            $conversations = $wpdb->get_results($wpdb->prepare(
-                "SELECT * FROM {$conversations_table}
-                WHERE (sender_id = %d OR FIND_IN_SET(%d, participant_ids))
-                AND is_archived = 0
-                ORDER BY updated_at DESC
-                LIMIT %d",
-                $user_id,
-                $user_id,
-                $limit
-            ), ARRAY_A) ?: [];
-
-            foreach ($conversations as &$conv) {
-                $conv['unread_count'] = (int) $wpdb->get_var($wpdb->prepare(
-                    "SELECT COUNT(*) FROM {$messages_table} WHERE conversation_id = %d AND recipient_id = %d AND is_read = 0 AND is_deleted = 0",
-                    (int) $conv['id'],
-                    $user_id
-                ));
-                $last = $wpdb->get_row($wpdb->prepare(
-                    "SELECT message, sent_at, sender_id FROM {$messages_table} WHERE conversation_id = %d AND is_deleted = 0 ORDER BY sent_at DESC LIMIT 1",
-                    (int) $conv['id']
-                ), ARRAY_A);
-                $conv['last_message'] = $last ? wp_trim_words(wp_strip_all_tags($last['message']), 10) : '';
-            }
-            unset($conv);
-
-            return $conversations;
-        }
-
-        /**
-         * Fetch messages in a conversation and mark incoming messages as read.
-         */
-        public function get_conversation_messages(int $conversation_id, int $user_id): array {
-            global $wpdb;
-
-            if (!$this->can_user_access_conversation($user_id, $conversation_id)) {
-                return [];
-            }
-
-            $messages_table = $wpdb->prefix . 'spp_messages';
-
-            $messages = $wpdb->get_results($wpdb->prepare(
-                "SELECT m.*, u.display_name as sender_name
-                FROM {$messages_table} m
-                LEFT JOIN {$wpdb->users} u ON m.sender_id = u.ID
-                WHERE m.conversation_id = %d
-                AND (m.sender_id = %d OR m.recipient_id = %d)
-                AND m.is_deleted = 0
-                ORDER BY m.sent_at ASC",
-                $conversation_id,
-                $user_id,
-                $user_id
-            ), ARRAY_A) ?: [];
-
-            $wpdb->update(
-                $messages_table,
-                ['is_read' => 1],
-                [
-                    'conversation_id' => $conversation_id,
-                    'recipient_id'    => $user_id,
-                    'is_read'         => 0,
-                ]
-            );
-
-            return $messages;
-        }
-
-        public function can_user_access_conversation(int $user_id, int $conversation_id): bool {
-            global $wpdb;
-
-            if (!$user_id || !$conversation_id) {
-                return false;
-            }
-
-            $conversations_table = $wpdb->prefix . 'spp_conversations';
-
-            return (bool) $wpdb->get_var($wpdb->prepare(
-                "SELECT id FROM {$conversations_table} WHERE id = %d AND (sender_id = %d OR FIND_IN_SET(%d, participant_ids))",
-                $conversation_id,
-                $user_id,
-                $user_id
-            ));
-        }
-
-        /**
-         * Get total unread messages count for a user.
-         */
-        public function get_unread_count(int $user_id): int {
-            global $wpdb;
-            $table = $wpdb->prefix . 'spp_messages';
-
-            return (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT COUNT(*) FROM {$table} WHERE recipient_id = %d AND is_read = 0 AND is_deleted = 0",
-                $user_id
-            ));
-        }
-
-        /**
-         * Get unread in-app notifications for a user.
-         */
-        public function get_unread_notifications(int $user_id, int $limit = 10): array {
-            global $wpdb;
-            $table = $wpdb->prefix . 'spp_notifications';
-
-            return $wpdb->get_results($wpdb->prepare(
-                "SELECT * FROM {$table} WHERE user_id = %d AND is_read = 0 ORDER BY created_at DESC LIMIT %d",
-                $user_id,
-                $limit
-            ), ARRAY_A) ?: [];
-        }
-
-        /**
-         * Mark all notifications as read for a user.
-         */
-        public function mark_notifications_read(int $user_id): void {
-            global $wpdb;
-            $table = $wpdb->prefix . 'spp_notifications';
-            $wpdb->update($table, ['is_read' => 1], ['user_id' => $user_id, 'is_read' => 0]);
-        }
-
-        /**
-         * AJAX: Send new message or reply.
-         */
-        public function ajax_send_message(): void {
-            check_ajax_referer('spp_messaging_nonce', 'nonce');
-
-            if (!is_user_logged_in()) {
-                wp_send_json_error(['message' => __('Unauthorized.', 'sports-player-platform')], 401);
-            }
-
-            $sender_id       = get_current_user_id();
-            $conversation_id = absint($_POST['conversation_id'] ?? 0);
-            $recipient_id    = absint($_POST['recipient_id'] ?? 0);
-            $subject         = sanitize_text_field(wp_unslash($_POST['subject'] ?? __('New Message', 'sports-player-platform')));
-            $message         = trim((string) wp_unslash($_POST['message'] ?? ''));
-
-            if ($message === '') {
-                wp_send_json_error(['message' => __('Message cannot be empty.', 'sports-player-platform')], 400);
-            }
-
-            if ($conversation_id > 0) {
-                $res = $this->reply_to_conversation($conversation_id, $sender_id, $message);
-                if (is_wp_error($res)) {
-                    wp_send_json_error(['message' => $res->get_error_message()], 403);
-                }
-                wp_send_json_success([
-                    'conversation_id' => $conversation_id,
-                    'messages'        => $this->get_conversation_messages($conversation_id, $sender_id),
-                ]);
-            }
-
-            $can_send = $this->can_send_message($sender_id, true);
-            if (is_wp_error($can_send)) {
-                wp_send_json_error(['message' => $can_send->get_error_message()], 403);
-            }
-
-            if (!$recipient_id || !get_userdata($recipient_id)) {
-                wp_send_json_error(['message' => __('Please select a valid recipient.', 'sports-player-platform')], 400);
-            }
-
-            $new_conv_id = $this->send_message($sender_id, [$recipient_id], $subject, $message);
-            if (!$new_conv_id) {
-                wp_send_json_error(['message' => __('Failed to create conversation.', 'sports-player-platform')], 500);
-            }
-
-            wp_send_json_success([
-                'conversation_id' => $new_conv_id,
-                'messages'        => $this->get_conversation_messages($new_conv_id, $sender_id),
-            ]);
-        }
-
-        /**
-         * AJAX: Poll latest messages for active thread and unread counts.
-         */
-        public function ajax_fetch_messages(): void {
-            check_ajax_referer('spp_messaging_nonce', 'nonce');
-
-            if (!is_user_logged_in()) {
-                wp_send_json_error(['message' => __('Unauthorized.', 'sports-player-platform')], 401);
-            }
-
-            $user_id         = get_current_user_id();
-            $conversation_id = absint($_GET['conversation_id'] ?? 0);
-            $messages        = [];
-
-            if ($conversation_id > 0 && $this->can_user_access_conversation($user_id, $conversation_id)) {
-                $messages = $this->get_conversation_messages($conversation_id, $user_id);
-            }
-
-            wp_send_json_success([
-                'messages'     => $messages,
-                'unread_total' => $this->get_unread_count($user_id),
-            ]);
-        }
-
-        /**
-         * AJAX: Mark notifications read.
-         */
-        public function ajax_mark_notifications_read(): void {
-            check_ajax_referer('spp_messaging_nonce', 'nonce');
-            if (!is_user_logged_in()) {
-                wp_send_json_error(['message' => __('Unauthorized.', 'sports-player-platform')], 401);
-            }
-            $this->mark_notifications_read(get_current_user_id());
-            wp_send_json_success();
-        }
-
-        public function rest_get_conversations(): WP_REST_Response {
-            return new WP_REST_Response($this->get_user_conversations(get_current_user_id()), 200);
-        }
-
-        public function rest_get_thread(WP_REST_Request $request): WP_REST_Response {
-            $conv_id = absint($request['id']);
-            $user_id = get_current_user_id();
-            if (!$this->can_user_access_conversation($user_id, $conv_id)) {
-                return new WP_REST_Response(['error' => 'Forbidden'], 403);
-            }
-            return new WP_REST_Response($this->get_conversation_messages($conv_id, $user_id), 200);
-        }
-
-        public function rest_send_message(WP_REST_Request $request): WP_REST_Response {
-            $sender_id       = get_current_user_id();
-            $conversation_id = absint($request->get_param('conversation_id') ?? 0);
-            $recipient_id    = absint($request->get_param('recipient_id') ?? 0);
-            $subject         = sanitize_text_field((string) ($request->get_param('subject') ?? __('New Message', 'sports-player-platform')));
-            $message         = trim((string) ($request->get_param('message') ?? ''));
-
-            if ($message === '') {
-                return new WP_REST_Response(['error' => 'Message is required'], 400);
-            }
-
-            if ($conversation_id > 0) {
-                $res = $this->reply_to_conversation($conversation_id, $sender_id, $message);
-                if (is_wp_error($res)) {
-                    return new WP_REST_Response(['error' => $res->get_error_message()], 403);
-                }
-                return new WP_REST_Response(['conversation_id' => $conversation_id, 'message_id' => $res], 201);
-            }
-
-            $can_send = $this->can_send_message($sender_id, true);
-            if (is_wp_error($can_send)) {
-                return new WP_REST_Response(['error' => $can_send->get_error_message()], 403);
-            }
-
-            if (!$recipient_id) {
-                return new WP_REST_Response(['error' => 'Recipient is required'], 400);
-            }
-
-            $new_id = $this->send_message($sender_id, [$recipient_id], $subject, $message);
-            return new WP_REST_Response(['conversation_id' => $new_id], 201);
-        }
-
-        public function rest_get_notifications(): WP_REST_Response {
-            return new WP_REST_Response($this->get_unread_notifications(get_current_user_id()), 200);
-        }
-
-        public function rest_mark_notifications_read(): WP_REST_Response {
-            $this->mark_notifications_read(get_current_user_id());
-            return new WP_REST_Response(['success' => true], 200);
-        }
-
-        /**
-         * Render [spp_messages] split-pane UI.
-         */
-        public function render_messages_page(): string {
-            if (!is_user_logged_in()) {
-                return '<div class="spp-notice spp-notice-error"><p>' . esc_html__('Please log in to view messages.', 'sports-player-platform') . '</p></div>';
-            }
-
-            $user_id = get_current_user_id();
-            $user    = wp_get_current_user();
-
-            if (!current_user_can('manage_options') && in_array('spp_parent', $user->roles, true)) {
-                return '<div class="spp-dashboard-wrap"><div class="spp-notice spp-notice-info"><p>' .
-                    esc_html__('Direct messaging is not available for Parent accounts. Please register a Coach or Player account.', 'sports-player-platform') .
-                    '</p></div></div>';
-            }
-
-            if (!current_user_can('manage_options') && (!function_exists('spp_user_has_membership') || !spp_user_has_membership($user_id, 'paid'))) {
-                return '<div class="spp-dashboard-wrap"><div class="spp-notice spp-notice-info"><p>' .
-                    esc_html__('Upgrade to a Monthly or Annual plan to unlock direct messaging.', 'sports-player-platform') .
-                    ' <a href="' . esc_url(home_url('/pricing/')) . '" class="spp-btn spp-btn-primary">' . esc_html__('View Plans', 'sports-player-platform') . '</a></p></div></div>';
-            }
-
-            $conversations   = $this->get_user_conversations($user_id);
-            $active_conv_id  = absint($_GET['conversation'] ?? ($conversations[0]['id'] ?? 0));
-            $active_messages = $active_conv_id ? $this->get_conversation_messages($active_conv_id, $user_id) : [];
-
-            $recipients = [];
-            if (current_user_can('create_recruiting_list') || current_user_can('manage_options')) {
-                $recipients = get_users(['role' => 'spp_player', 'number' => 100, 'fields' => ['ID', 'display_name']]);
-            }
-
-            $template_path = SPP_PLUGIN_DIR . 'templates/dashboard/messages.php';
-            if (!file_exists($template_path)) {
-                return '';
-            }
-
-            $active_tab = 'messages';
-            ob_start();
-            include $template_path;
-            return (string) ob_get_clean();
-        }
-
-        /**
-         * Render [spp_message_form recipient_id="..."] shortcode.
-         */
-        public function render_message_form(array $atts = []): string {
-            $atts = shortcode_atts(['recipient_id' => 0], $atts);
-            $recipient_id = absint($atts['recipient_id']);
-
-            if (!is_user_logged_in() || !$recipient_id) {
-                return '';
-            }
-
-            $can_send = $this->can_send_message(get_current_user_id(), true);
-            if (is_wp_error($can_send)) {
-                return '<p class="spp-notice spp-notice-info">' . esc_html($can_send->get_error_message()) . '</p>';
-            }
-
-            ob_start();
-            ?>
-            <form class="spp-inline-message-form spp-form" data-recipient-id="<?php echo esc_attr((string) $recipient_id); ?>">
-                <p class="spp-form-field">
-                    <label><?php esc_html_e('Subject', 'sports-player-platform'); ?></label>
-                    <input type="text" name="subject" required placeholder="<?php esc_attr_e('Recruiting Inquiry', 'sports-player-platform'); ?>">
-                </p>
-                <p class="spp-form-field">
-                    <label><?php esc_html_e('Message', 'sports-player-platform'); ?></label>
-                    <textarea name="message" rows="3" required></textarea>
-                </p>
-                <button type="submit" class="spp-btn spp-btn-primary"><?php esc_html_e('Send Message', 'sports-player-platform'); ?></button>
-                <div class="spp-inline-msg-feedback"></div>
-            </form>
-            <?php
-            return (string) ob_get_clean();
-        }
-
-        /**
-         * Create in-app notification and optionally send email notification.
-         */
-        private function notify_recipient(int $sender_id, int $recipient_id, int $conversation_id, string $subject): void {
-            global $wpdb;
-
-            $sender      = get_userdata($sender_id);
-            $sender_name = $sender ? $sender->display_name : __('Someone', 'sports-player-platform');
-
-            $wpdb->insert($wpdb->prefix . 'spp_notifications', [
-                'user_id' => $recipient_id,
-                'type'    => 'message',
-                'title'   => sprintf(__('New message from %s', 'sports-player-platform'), $sender_name),
-                'message' => $subject,
-                'link'    => add_query_arg('conversation', $conversation_id, home_url('/dashboard/messages/')),
-            ]);
-
-            $opt_in = get_user_meta($recipient_id, 'spp_email_message_notifications', true);
-            if ($opt_in === '1') {
-                $recipient = get_userdata($recipient_id);
-                if ($recipient && is_email($recipient->user_email)) {
-                    $message_url = add_query_arg('conversation', $conversation_id, home_url('/dashboard/messages/'));
-                    $email_subject = sprintf(__('New message from %s - Sports Player Platform', 'sports-player-platform'), $sender_name);
-                    if (class_exists('SPP_Email')) {
-                        SPP_Email::send($recipient->user_email, 'new-message', [
-                            'subject' => $email_subject,
-                            'name' => $recipient->display_name,
-                            'sender_name' => $sender_name,
-                            'message_subject' => $subject,
-                            'url' => $message_url,
-                        ]);
-                    } else {
-                        wp_mail(
-                            $recipient->user_email,
-                            $email_subject,
-                            sprintf(
-                                __("Hello %s,\n\nYou received a new message regarding \"%s\".\n\nView it here: %s", 'sports-player-platform'),
-                                $recipient->display_name,
-                                $subject,
-                                $message_url
-                            )
-                        );
-                    }
-                }
-            }
-
-            // Push real-time WebSocket event (non-blocking; falls back silently if WS disabled).
-            $this->push_realtime_event([
-                'event'    => 'notification',
-                'user_ids' => [$recipient_id],
-                'payload'  => [
-                    'conversation_id' => $conversation_id,
-                    'sender_name'     => $sender_name,
-                    'subject'         => $subject,
-                ],
-            ]);
-        }
-
-        /* -----------------------------------------------------------------------
-         * WebSocket Support — HMAC token generation + realtime event push
-         * ----------------------------------------------------------------------- */
-
-        /**
-         * Read and normalise the WebSocket settings from spp_settings option.
-         *
-         * @return array{enabled:bool, url:string, secret:string}
-         */
-        public function get_ws_settings(): array {
-            $settings = get_option('spp_settings', []);
-            $enabled  = !empty($settings['spp_ws_enabled'])
-                && !empty($settings['spp_ws_url'])
-                && !empty($settings['spp_ws_secret']);
-
-            return [
-                'enabled' => (bool) $enabled,
-                'url'     => isset($settings['spp_ws_url']) ? esc_url_raw($settings['spp_ws_url']) : '',
-                'secret'  => isset($settings['spp_ws_secret']) ? (string) $settings['spp_ws_secret'] : '',
-            ];
-        }
-
-        private function base64url_encode(string $data): string {
-            return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
-        }
-
-        private function base64url_decode(string $data): string {
-            $pad = strlen($data) % 4;
-            if ($pad) {
-                $data .= str_repeat('=', 4 - $pad);
-            }
-            return (string) base64_decode(strtr($data, '-_', '+/'), true);
-        }
-
-        /**
-         * Build a signed, short-lived token for the given user.
-         * Format: base64url(json({uid,exp})) . '.' . base64url(hmac(payload))
-         */
-        public function generate_ws_token(int $user_id): string {
-            $settings = $this->get_ws_settings();
-            if (empty($settings['secret']) || $user_id <= 0) {
-                return '';
-            }
-
-            $payload = $this->base64url_encode(wp_json_encode([
-                'uid' => (int) $user_id,
-                'exp' => time() + self::WS_TOKEN_TTL,
-            ]));
-
-            $sig = $this->base64url_encode(
-                hash_hmac(self::WS_TOKEN_ALGO, $payload, $settings['secret'], true)
-            );
-
-            return $payload . '.' . $sig;
-        }
-
-        /**
-         * Verify a WS token and return the user id, or null on failure/expiry.
-         */
-        public function verify_ws_token(string $token): ?int {
-            $settings = $this->get_ws_settings();
-            if (empty($settings['secret']) || !is_string($token) || strpos($token, '.') === false) {
-                return null;
-            }
-
-            $parts = explode('.', $token, 2);
-            if (count($parts) !== 2) {
-                return null;
-            }
-            [$payload, $sig] = $parts;
-
-            $expected = $this->base64url_encode(
-                hash_hmac(self::WS_TOKEN_ALGO, $payload, $settings['secret'], true)
-            );
-            if (!hash_equals($expected, $sig)) {
-                return null;
-            }
-
-            $data = json_decode($this->base64url_decode($payload), true);
-            if (!is_array($data) || empty($data['uid']) || empty($data['exp'])) {
-                return null;
-            }
-            if (time() > (int) $data['exp']) {
-                return null;
-            }
-
-            return (int) $data['uid'];
-        }
-
-        /**
-         * Derive the HTTP publish endpoint URL from the WebSocket URL.
-         */
-        private function get_publish_url(string $ws_url): string {
-            if ('' === $ws_url) {
-                return '';
-            }
-            $http_url = preg_replace('#^wss://#i', 'https://', $ws_url);
-            $http_url = preg_replace('#^ws://#i', 'http://', $http_url);
-            return rtrim((string) $http_url, '/') . '/publish';
-        }
-
-        /**
-         * Push a realtime event to the WebSocket relay server.
-         * Non-blocking (blocking=false) so it never delays the current request.
-         *
-         * @param array{event:string, user_ids:int[], payload:array} $event
-         */
-        public function push_realtime_event(array $event): bool {
-            $settings = $this->get_ws_settings();
-            if (!$settings['enabled']) {
-                return false;
-            }
-
-            $publish_url = $this->get_publish_url($settings['url']);
-            if ('' === $publish_url) {
-                return false;
-            }
-
-            $body = wp_json_encode($event);
-            if (false === $body) {
-                return false;
-            }
-
-            $signature = $this->base64url_encode(
-                hash_hmac(self::WS_TOKEN_ALGO, $body, $settings['secret'], true)
-            );
-
-            $response = wp_remote_post($publish_url, [
-                'method'   => 'POST',
-                'timeout'  => 5,
-                'blocking' => false,
-                'headers'  => [
-                    'Content-Type'    => 'application/json',
-                    'X-SPP-Signature' => $signature,
-                ],
-                'body'     => $body,
-            ]);
-
-            return !is_wp_error($response);
-        }
-
-        /**
-         * AJAX: Issue a fresh short-lived WS auth token for the current user.
-         */
-        public function ajax_ws_token(): void {
-            check_ajax_referer('spp_ws_token_nonce', 'nonce');
-
-            if (!is_user_logged_in()) {
-                wp_send_json_error(['message' => __('Unauthorized.', 'sports-player-platform')], 401);
-            }
-
-            $token = $this->generate_ws_token(get_current_user_id());
-            if ('' === $token) {
-                wp_send_json_error(['message' => __('WebSocket not configured.', 'sports-player-platform')], 503);
-            }
-
-            wp_send_json_success(['token' => $token]);
-        }
-    }
+require_once __DIR__ . '/class-spp-message-store.php';
+require_once __DIR__ . '/class-spp-message-notifications.php';
+require_once __DIR__ . '/trait-spp-message-relay.php';
+
+/**
+ * Enforce the same conversation and membership rules in WordPress and REST.
+ */
+final class SPP_Messaging {
+	use SPP_Message_Relay;
+
+	const STATUS_SENT        = 'sent';
+	const STATUS_READ        = 'read';
+	const MONTHLY_PLAN_LIMIT = 50;
+	const MAX_MESSAGE_LENGTH = 2000;
+	const MAX_SUBJECT_LENGTH = 120;
+
+	/**
+	 * Registered messaging instance.
+	 *
+	 * @var self|null
+	 */
+	private static ?self $instance = null;
+
+	/**
+	 * Get the registered instance.
+	 *
+	 * @return self
+	 */
+	public static function get_instance(): self {
+		return self::$instance ??= new self();
+	}
+
+	/**
+	 * Register dashboard and API entry points.
+	 */
+	private function __construct() {
+		add_shortcode( 'spp_messages', array( $this, 'render_messages_page' ) );
+		add_shortcode( 'spp_message_form', array( $this, 'render_message_form' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'template_redirect', array( $this, 'prevent_message_cache' ) );
+		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
+
+		$actions = array(
+			'spp_send_message'            => 'ajax_send_message',
+			'spp_fetch_messages'          => 'ajax_fetch_messages',
+			'spp_mark_thread_read'        => 'ajax_mark_thread_read',
+			'spp_mark_notifications_read' => 'ajax_mark_notifications_read',
+			'spp_message_preferences'     => 'ajax_message_preferences',
+			'spp_message_recipients'      => 'ajax_recipients',
+			'spp_ws_token'                => 'ajax_ws_token',
+		);
+		foreach ( $actions as $name => $handler ) {
+			add_action( 'wp_ajax_' . $name, array( $this, $handler ) );
+		}
+	}
+
+	/**
+	 * Install the foundation table catalogue.
+	 */
+	public function create_messaging_tables(): void {
+		SPP_DB::get_instance()->create_tables();
+	}
+
+	/**
+	 * Return the account's verified messaging role.
+	 *
+	 * @param int $user_id Account ID.
+	 * @return string Coach, player, or an empty string.
+	 */
+	public static function role( int $user_id ): string {
+		$user = $user_id ? get_userdata( $user_id ) : false;
+		if ( ! $user || SPP_Auth_Verification::is_pending( $user_id ) || in_array( 'spp_parent', $user->roles, true ) || ! user_can( $user, 'send_messages' ) ) {
+			return '';
+		}
+		if ( in_array( 'spp_coach', $user->roles, true ) ) {
+			return 'coach';
+		}
+		return in_array( 'spp_player', $user->roles, true ) ? 'player' : '';
+	}
+
+	/**
+	 * Check an active paid plan for a verified sender or reader.
+	 *
+	 * @param int        $user_id    Account ID.
+	 * @param array|null $membership Already loaded membership when available.
+	 * @return bool
+	 */
+	public static function paid( int $user_id, ?array $membership = null ): bool {
+		if ( '' === self::role( $user_id ) ) {
+			return false;
+		}
+		$membership ??= spp_get_user_membership( $user_id );
+		return 'active' === ( $membership['status'] ?? '' ) && in_array( $membership['type'], array( 'monthly', 'annual' ), true );
+	}
+
+	/**
+	 * Enqueue messaging assets on eligible dashboard pages and embedded forms.
+	 */
+	public function enqueue_assets(): void {
+		$post = get_queried_object();
+		if ( ! $post instanceof WP_Post ) {
+			return;
+		}
+		$path = is_page() ? (string) get_page_uri( $post ) : '';
+		if ( 'dashboard' === $path || str_starts_with( $path, 'dashboard/' ) || has_shortcode( $post->post_content, 'spp_messages' )
+			|| has_shortcode( $post->post_content, 'spp_message_form' ) || ( is_singular( 'player' ) && 'coach' === self::role( get_current_user_id() ) ) ) {
+			$this->enqueue_view();
+		}
+	}
+
+	/**
+	 * Prevent shared caching of embedded private account content.
+	 */
+	public function prevent_message_cache(): void {
+		$post = get_queried_object();
+		if ( is_user_logged_in() && $post instanceof WP_Post
+			&& ( has_shortcode( $post->post_content, 'spp_messages' ) || has_shortcode( $post->post_content, 'spp_message_form' ) ) ) {
+			nocache_headers();
+		}
+	}
+
+	/**
+	 * Enqueue assets for a rendered messaging view.
+	 */
+	public function enqueue_view(): void {
+		$user_id = get_current_user_id();
+		if ( wp_script_is( 'spp-messaging', 'enqueued' ) || ! self::paid( $user_id ) ) {
+			return;
+		}
+		$relay = $this->get_ws_settings();
+		wp_enqueue_style( 'spp-dashboard', SPP_PLUGIN_URL . 'assets/css/dashboard.css', array(), SPP_VERSION );
+		wp_enqueue_style( 'spp-messaging', SPP_PLUGIN_URL . 'assets/css/messaging.css', array( 'spp-dashboard' ), (string) filemtime( SPP_PLUGIN_DIR . 'assets/css/messaging.css' ) );
+		wp_enqueue_script( 'spp-messaging', SPP_PLUGIN_URL . 'assets/js/messaging.js', array(), (string) filemtime( SPP_PLUGIN_DIR . 'assets/js/messaging.js' ), true );
+		wp_localize_script(
+			'spp-messaging',
+			'sppMessaging',
+			array(
+				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+				'nonce'   => wp_create_nonce( 'spp_messaging_nonce' ),
+				'userId'  => $user_id,
+				'wsUrl'   => $relay['enabled'] ? $relay['url'] : '',
+				'wsNonce' => $relay['enabled'] ? wp_create_nonce( 'spp_ws_token_nonce' ) : '',
+				'strings' => array(
+					'error'       => __( 'Messaging is temporarily unavailable. Try again.', 'sports-player-platform' ),
+					'sent'        => __( 'Message sent.', 'sports-player-platform' ),
+					'open'        => __( 'Open conversation', 'sports-player-platform' ),
+					'empty'       => __( 'No conversations yet.', 'sports-player-platform' ),
+					'noNotices'   => __( 'You have no unread notifications.', 'sports-player-platform' ),
+					'preferences' => __( 'Email preference saved.', 'sports-player-platform' ),
+					'select'      => __( 'Select a player', 'sports-player-platform' ),
+					'noPlayers'   => __( 'No matching players found.', 'sports-player-platform' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Register private inbox, notification and preference routes.
+	 */
+	public function register_rest_routes(): void {
+		$routes = array(
+			'/messages'                  => array(
+				'GET'  => 'rest_get_conversations',
+				'POST' => 'rest_send_message',
+			),
+			'/messages/(?P<id>\d+)'      => array( 'GET' => 'rest_get_thread' ),
+			'/messages/(?P<id>\d+)/read' => array( 'POST' => 'rest_mark_thread_read' ),
+			'/notifications'             => array( 'GET' => 'rest_get_notifications' ),
+			'/notifications/read'        => array( 'POST' => 'rest_mark_notifications_read' ),
+			'/messages/preferences'      => array(
+				'GET'  => 'rest_get_preferences',
+				'POST' => 'rest_update_preferences',
+			),
+		);
+
+		foreach ( $routes as $path => $methods ) {
+			$endpoints = array();
+			foreach ( $methods as $method => $callback ) {
+				$endpoints[] = array(
+					'methods'             => $method,
+					'callback'            => array( $this, $callback ),
+					'permission_callback' => array( $this, 'rest_permission_check' ),
+				);
+			}
+			register_rest_route( 'spp/v1', $path, $endpoints );
+		}
+	}
+
+	/**
+	 * Enforce cookie-session nonce and paid messaging capability.
+	 *
+	 * @param WP_REST_Request $request Request to authorize.
+	 * @return bool
+	 */
+	public function rest_permission_check( WP_REST_Request $request ): bool {
+		$nonce = $request->get_header( 'X-WP-Nonce' );
+		if ( ! $nonce ) {
+			$value = $request->get_param( '_wpnonce' );
+			$nonce = is_string( $value ) ? sanitize_text_field( $value ) : '';
+		}
+		return current_user_can( 'send_messages' ) && self::paid( get_current_user_id() ) && (bool) wp_verify_nonce( $nonce, 'wp_rest' );
+	}
+
+	/**
+	 * Report whether an account can send to the requested thread type.
+	 *
+	 * @param int  $user_id Account ID.
+	 * @param bool $is_new_conversation Whether the account is composing a first message.
+	 * @return true|WP_Error
+	 */
+	public function can_send_message( int $user_id, bool $is_new_conversation = false ): true|WP_Error {
+		$membership = spp_get_user_membership( $user_id );
+		if ( ! self::paid( $user_id, $membership ) || ( $is_new_conversation && 'coach' !== self::role( $user_id ) ) ) {
+			return SPP_Message_Store::error( 'spp_message_access', __( 'Paid Coaches can start conversations, and paid Players can reply.', 'sports-player-platform' ), 403 );
+		}
+		if ( 'monthly' === $membership['type'] && $this->get_monthly_sent_count( $user_id ) >= self::MONTHLY_PLAN_LIMIT ) {
+			return SPP_Message_Store::error( 'spp_message_quota', __( 'You have sent 50 messages this month.', 'sports-player-platform' ), 429 );
+		}
+		return true;
+	}
+
+	/**
+	 * Read the current calendar month's message usage.
+	 *
+	 * @param int $user_id Sending account ID.
+	 * @return int
+	 */
+	public function get_monthly_sent_count( int $user_id ): int {
+		$month = current_datetime()->modify( 'first day of this month' )->setTime( 0, 0 );
+		return SPP_Message_Store::month_usage( $user_id, $month ) ?? 0;
+	}
+
+	/**
+	 * Start a direct conversation through the legacy PHP entry point.
+	 *
+	 * @param int    $sender_id Sending account.
+	 * @param array  $recipient_ids Single recipient.
+	 * @param string $subject Conversation subject.
+	 * @param string $message Message content.
+	 * @return int Conversation ID or zero.
+	 */
+	public function send_message( int $sender_id, array $recipient_ids, string $subject, string $message ): int {
+		if ( 1 !== count( $recipient_ids ) ) {
+			return 0;
+		}
+		$result = $this->submit(
+			$sender_id,
+			array(
+				'recipient_id' => reset( $recipient_ids ),
+				'subject'      => $subject,
+				'message'      => $message,
+			)
+		);
+		return is_wp_error( $result ) ? 0 : $result['conversation_id'];
+	}
+
+	/**
+	 * Reply through the legacy PHP entry point.
+	 *
+	 * @param int    $conversation_id Conversation ID.
+	 * @param int    $sender_id Sending account.
+	 * @param string $message Message content.
+	 * @return int|WP_Error Message ID or error.
+	 */
+	public function reply_to_conversation( int $conversation_id, int $sender_id, string $message ): int|WP_Error {
+		$result = $this->submit(
+			$sender_id,
+			array(
+				'conversation_id' => $conversation_id,
+				'message'         => $message,
+			)
+		);
+		return is_wp_error( $result ) ? $result : $result['message_id'];
+	}
+
+	/**
+	 * Return a paged inbox for an eligible participant.
+	 *
+	 * @param int $user_id Participant account.
+	 * @param int $limit Maximum rows.
+	 * @return array
+	 */
+	public function get_user_conversations( int $user_id, int $limit = SPP_Message_Store::PAGE_SIZE ): array {
+		return self::paid( $user_id ) ? SPP_Message_Store::inbox( $user_id, $limit ) : array();
+	}
+
+	/**
+	 * Read the most recent messages without altering their read status.
+	 *
+	 * @param int $conversation_id Conversation ID.
+	 * @param int $user_id Participant account.
+	 * @return array
+	 */
+	public function get_conversation_messages( int $conversation_id, int $user_id ): array {
+		$thread = self::paid( $user_id ) ? SPP_Message_Store::conversation( $user_id, $conversation_id ) : null;
+		return $thread ? SPP_Message_Store::history( $thread, $user_id )['messages'] : array();
+	}
+
+	/**
+	 * Check eligibility and actual thread participation.
+	 *
+	 * @param int $user_id Participant account.
+	 * @param int $conversation_id Conversation ID.
+	 * @return bool
+	 */
+	public function can_user_access_conversation( int $user_id, int $conversation_id ): bool {
+		return self::paid( $user_id ) && (bool) SPP_Message_Store::conversation( $user_id, $conversation_id );
+	}
+
+	/**
+	 * Read the signed-in member's unread message count.
+	 *
+	 * @param int $user_id Account ID.
+	 * @return int
+	 */
+	public function get_unread_count( int $user_id ): int {
+		return self::paid( $user_id ) ? SPP_Message_Store::unread( $user_id ) : 0;
+	}
+
+	/**
+	 * Read unread notices for an eligible member.
+	 *
+	 * @param int $user_id Account ID.
+	 * @param int $limit Maximum notices.
+	 * @return array
+	 */
+	public function get_unread_notifications( int $user_id, int $limit = 10 ): array {
+		return self::paid( $user_id ) ? SPP_Message_Notifications::snapshot( $user_id, $limit )['items'] : array();
+	}
+
+	/**
+	 * Mark the current snapshot as read through the legacy PHP entry point.
+	 *
+	 * @param int $user_id Account ID.
+	 */
+	public function mark_notifications_read( int $user_id ): void {
+		if ( self::paid( $user_id ) ) {
+			SPP_Message_Notifications::mark_read( $user_id, SPP_Message_Notifications::snapshot( $user_id )['through'] );
+		}
+	}
+
+	/**
+	 * Handle AJAX dispatch of a new message or reply.
+	 */
+	public function ajax_send_message(): void {
+		$user = $this->verify_ajax( true );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checked above and submit() validates each supported field.
+		$this->ajax_result( $this->submit( $user, wp_unslash( $_POST ) ) );
+	}
+
+	/**
+	 * Poll inbox state or fetch older messages without writing read state.
+	 */
+	public function ajax_fetch_messages(): void {
+		$user   = $this->verify_ajax();
+		$id     = self::id( self::request( 'conversation_id' ) );
+		$after  = self::id( self::request( 'after_id' ) );
+		$before = self::id( self::request( 'before_id' ) );
+		$page   = max( 1, min( 10000, self::id( self::request( 'inbox_page' ) ) ) );
+
+		$result = $id ? $this->thread_view( $user, $id, $after, $before ) : array();
+		if ( is_wp_error( $result ) ) {
+			$this->ajax_result( $result );
+		}
+		if ( ! $before ) {
+			if ( '1' !== self::request( 'summary_only' ) ) {
+				$result += $this->inbox_page( $user, $page );
+			}
+			$result['unread_total']  = SPP_Message_Store::unread( $user );
+			$result['notifications'] = SPP_Message_Notifications::snapshot( $user );
+		}
+		$this->ajax_result( $result );
+	}
+
+	/**
+	 * Acknowledge displayed incoming thread messages.
+	 */
+	public function ajax_mark_thread_read(): void {
+		$user = $this->verify_ajax( true );
+		$this->ajax_result( $this->acknowledge( $user, self::id( self::request( 'conversation_id' ) ), self::id( self::request( 'through' ) ) ) );
+	}
+
+	/**
+	 * Mark an observed notification batch read.
+	 */
+	public function ajax_mark_notifications_read(): void {
+		$user = $this->verify_ajax( true );
+		$this->ajax_result( $this->acknowledge_notices( $user, self::id( self::request( 'through' ) ) ) );
+	}
+
+	/**
+	 * Update the acting account's email preference.
+	 */
+	public function ajax_message_preferences(): void {
+		$user = $this->verify_ajax( true );
+		$this->ajax_result( $this->save_preference( $user, self::request( 'enabled' ) ) );
+	}
+
+	/**
+	 * Search verified player names without returning account contact information.
+	 */
+	public function ajax_recipients(): void {
+		$user = $this->verify_ajax();
+		$text = wp_html_excerpt( sanitize_text_field( self::request( 'search' ) ), 80 );
+		if ( 'coach' !== self::role( $user ) ) {
+			$this->ajax_result( SPP_Message_Store::error( 'spp_message_role', __( 'Only Coaches can start conversations.', 'sports-player-platform' ), 403 ) );
+		}
+		$this->ajax_result( array( 'players' => $this->players( $text ) ) );
+	}
+
+	/**
+	 * List the actor's inbox through REST.
+	 *
+	 * @param WP_REST_Request $request Inbox page request.
+	 * @return WP_REST_Response
+	 */
+	public function rest_get_conversations( WP_REST_Request $request ): WP_REST_Response {
+		$page = max( 1, min( 10000, self::id( $request->get_param( 'page' ) ) ) );
+		return new WP_REST_Response( $this->inbox_page( get_current_user_id(), $page )['conversations'] );
+	}
+
+	/**
+	 * Read the actor's authorized thread without marking it read.
+	 *
+	 * @param WP_REST_Request $request Thread request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_get_thread( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$data = $this->thread_view( get_current_user_id(), self::id( $request['id'] ), self::id( $request['after_id'] ), self::id( $request['before_id'] ) );
+		return is_wp_error( $data ) ? $data : new WP_REST_Response( $data['messages'], 200, array( 'X-SPP-Has-Older' => $data['older'] ? '1' : '0' ) );
+	}
+
+	/**
+	 * Send a message through REST.
+	 *
+	 * @param WP_REST_Request $request Message request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_send_message( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$data = $this->submit( get_current_user_id(), $request->get_params() );
+		return is_wp_error( $data ) ? $data : new WP_REST_Response( $data, $data['created'] ? 201 : 200 );
+	}
+
+	/**
+	 * Mark the selected thread's displayed messages read through REST.
+	 *
+	 * @param WP_REST_Request $request Receipt request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_mark_thread_read( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$data = $this->acknowledge( get_current_user_id(), self::id( $request['id'] ), self::id( $request['through'] ) );
+		return is_wp_error( $data ) ? $data : new WP_REST_Response( $data );
+	}
+
+	/**
+	 * Fetch unread notices through REST.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function rest_get_notifications(): WP_REST_Response {
+		return new WP_REST_Response( $this->get_unread_notifications( get_current_user_id() ) );
+	}
+
+	/**
+	 * Acknowledge an observed batch of notices through REST.
+	 *
+	 * @param WP_REST_Request $request Receipt request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_mark_notifications_read( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$data = $this->acknowledge_notices( get_current_user_id(), self::id( $request['through'] ) );
+		return is_wp_error( $data ) ? $data : new WP_REST_Response( $data );
+	}
+
+	/**
+	 * Fetch the actor's email preference through REST.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function rest_get_preferences(): WP_REST_Response {
+		return new WP_REST_Response( array( 'enabled' => SPP_Message_Notifications::email_enabled( get_current_user_id() ) ) );
+	}
+
+	/**
+	 * Update the actor's email preference through REST.
+	 *
+	 * @param WP_REST_Request $request Preference request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function rest_update_preferences( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$data = $this->save_preference( get_current_user_id(), $request['enabled'] );
+		return is_wp_error( $data ) ? $data : new WP_REST_Response( $data );
+	}
+
+	/**
+	 * Render the paid inbox.
+	 *
+	 * @return string
+	 */
+	public function render_messages_page(): string {
+		$user_id = get_current_user_id();
+		if ( ! self::paid( $user_id ) ) {
+			return self::access_notice();
+		}
+		$this->enqueue_view();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Navigation parameters only select read-only views.
+		$page = isset( $_GET['inbox_page'] ) && is_string( $_GET['inbox_page'] ) ? max( 1, min( 10000, self::id( sanitize_text_field( wp_unslash( $_GET['inbox_page'] ) ) ) ) ) : 1;
+		$id   = isset( $_GET['conversation'] ) && is_string( $_GET['conversation'] ) ? self::id( sanitize_text_field( wp_unslash( $_GET['conversation'] ) ) ) : 0;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$inbox = $this->inbox_page( $user_id, $page );
+		$id    = $id ? $id : ( $inbox['conversations'][0]['id'] ?? 0 );
+		$open  = $id ? $this->thread_view( $user_id, $id ) : array();
+		$view  = $inbox + array(
+			'active_tab'    => 'messages',
+			'user_id'       => $user_id,
+			'page'          => $page,
+			'thread'        => is_wp_error( $open ) ? array() : $open,
+			'thread_error'  => is_wp_error( $open ) ? $open->get_error_message() : '',
+			'compose'       => 'coach' === self::role( $user_id ),
+			'recipients'    => 'coach' === self::role( $user_id ) ? $this->players( '' ) : array(),
+			'email_enabled' => SPP_Message_Notifications::email_enabled( $user_id ),
+		);
+		return self::template( 'dashboard/messages.php', $view );
+	}
+
+	/**
+	 * Render a profile shortcut for a coach to message a specific player.
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 * @return string
+	 */
+	public function render_message_form( $atts = array() ): string {
+		$recipient = self::id( is_array( $atts ) ? ( $atts['recipient_id'] ?? null ) : null );
+		if ( ! $recipient || 'player' !== self::role( $recipient ) || 'coach' !== self::role( get_current_user_id() ) || ! self::paid( get_current_user_id() ) ) {
+			return '';
+		}
+		$this->enqueue_view();
+		return self::template(
+			'dashboard/message-form.php',
+			array(
+				'recipient'  => $recipient,
+				'recipients' => array(),
+			)
+		);
+	}
+
+	/**
+	 * Render the messaging eligibility notice.
+	 *
+	 * @return string
+	 */
+	public static function access_notice(): string {
+		$user  = wp_get_current_user();
+		$label = in_array( 'spp_parent', $user->roles, true )
+			? __( 'Direct messaging is available to paid Coach and Player accounts. Parent plans include access to recruiting contacts when listed.', 'sports-player-platform' )
+			: __( 'Direct messaging requires an active Monthly or Annual Coach or Player plan.', 'sports-player-platform' );
+		return '<p>' . esc_html( $label ) . ' <a href="' . esc_url( spp_page_url( 'pricing' ) ) . '">' . esc_html__( 'Compare plans', 'sports-player-platform' ) . '</a></p>';
+	}
+
+	/**
+	 * Validate a submission, persist it, and notify the recipient after commit.
+	 *
+	 * @param int   $user_id Sending account.
+	 * @param array $input Unslashed request fields.
+	 * @return array|WP_Error
+	 */
+	private function submit( int $user_id, array $input ): array|WP_Error {
+		$conversation = self::id( $input['conversation_id'] ?? null );
+		$recipient    = self::id( $input['recipient_id'] ?? null );
+		$subject      = isset( $input['subject'] ) && is_string( $input['subject'] ) ? sanitize_text_field( $input['subject'] ) : __( 'New message', 'sports-player-platform' );
+		$body         = isset( $input['message'] ) && is_string( $input['message'] ) ? sanitize_textarea_field( $input['message'] ) : '';
+		$key          = $input['request_key'] ?? wp_generate_uuid4();
+
+		if ( ! self::bounded_text( $body, self::MAX_MESSAGE_LENGTH ) || ( ! $conversation && ! self::bounded_text( $subject, self::MAX_SUBJECT_LENGTH ) ) ) {
+			return SPP_Message_Store::error( 'spp_message_length', __( 'Enter a subject up to 120 characters and a message up to 2,000 characters.', 'sports-player-platform' ), 400 );
+		}
+		if ( ! is_string( $key ) || ! wp_is_uuid( $key, 4 ) || ( isset( $input['conversation_id'] ) && ! $conversation ) || ( ! $conversation && ! $recipient ) ) {
+			return SPP_Message_Store::error( 'spp_message_input', __( 'Choose a valid conversation or player.', 'sports-player-platform' ), 400 );
+		}
+
+		$result = SPP_Message_Store::send( $user_id, $recipient, $conversation, $subject, $body, strtolower( $key ) );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		if ( $result['created'] ) {
+			SPP_Message_Notifications::email( $result['recipient_id'], $user_id, $result['conversation_id'] );
+			$this->push_realtime_event(
+				array(
+					'event'    => 'message',
+					'user_ids' => array( $user_id, $result['recipient_id'] ),
+					'payload'  => array(),
+				)
+			);
+		}
+		unset( $result['recipient_id'] );
+		$result['url'] = SPP_Message_Notifications::message_url( $result['conversation_id'] );
+		return $result;
+	}
+
+	/**
+	 * Read bounded history and determine whether this thread supports replies.
+	 *
+	 * @param int $user_id Participant account.
+	 * @param int $id Conversation ID.
+	 * @param int $after Poll cursor.
+	 * @param int $before History cursor.
+	 * @return array|WP_Error
+	 */
+	private function thread_view( int $user_id, int $id, int $after = 0, int $before = 0 ): array|WP_Error {
+		$thread = SPP_Message_Store::conversation( $user_id, $id );
+		if ( ! $thread ) {
+			return SPP_Message_Store::error( 'spp_message_forbidden', __( 'This conversation is unavailable.', 'sports-player-platform' ), 403 );
+		}
+		$other = (int) $thread['user1_id'] === $user_id ? (int) $thread['user2_id'] : (int) $thread['user1_id'];
+		return SPP_Message_Store::history( $thread, $user_id, $after, $before ) + array(
+			'conversation_id' => $id,
+			'subject'         => $thread['subject'],
+			'can_reply'       => $other > 0 && SPP_Message_Store::pair_allowed( $thread, $user_id, $other ),
+		);
+	}
+
+	/**
+	 * Acknowledge incoming messages up to the specified position.
+	 *
+	 * @param int $user_id Acting participant.
+	 * @param int $id Conversation ID.
+	 * @param int $through Displayed message ID.
+	 * @return array|WP_Error
+	 */
+	private function acknowledge( int $user_id, int $id, int $through ): array|WP_Error {
+		$row = SPP_Message_Store::conversation( $user_id, $id );
+		if ( ! $row || ! $through || ! SPP_Message_Store::mark_read( $row, $user_id, $through ) ) {
+			return SPP_Message_Store::error( 'spp_message_receipt', __( 'The read receipt could not be saved.', 'sports-player-platform' ), 400 );
+		}
+		return array( 'unread_total' => SPP_Message_Store::unread( $user_id ) );
+	}
+
+	/**
+	 * Acknowledge notices observed by the requesting account.
+	 *
+	 * @param int $user_id Acting account.
+	 * @param int $through Notice cutoff.
+	 * @return array|WP_Error
+	 */
+	private function acknowledge_notices( int $user_id, int $through ): array|WP_Error {
+		if ( ! $through || ! SPP_Message_Notifications::mark_read( $user_id, $through ) ) {
+			return SPP_Message_Store::error( 'spp_notice_receipt', __( 'Notifications could not be marked read.', 'sports-player-platform' ), 400 );
+		}
+		return array( 'notifications' => SPP_Message_Notifications::snapshot( $user_id ) );
+	}
+
+	/**
+	 * Store a validated opt-in setting.
+	 *
+	 * @param int   $user_id Acting account.
+	 * @param mixed $enabled Submitted preference.
+	 * @return array|WP_Error
+	 */
+	private function save_preference( int $user_id, $enabled ): array|WP_Error {
+		if ( ! in_array( $enabled, array( true, false, '1', '0' ), true ) || ! SPP_Message_Notifications::set_email( $user_id, (bool) $enabled ) ) {
+			return SPP_Message_Store::error( 'spp_message_preference', __( 'The email preference could not be saved.', 'sports-player-platform' ), 400 );
+		}
+		return array( 'enabled' => (bool) $enabled );
+	}
+
+	/**
+	 * List verified player IDs and names for the coach composer.
+	 *
+	 * @param string $search Optional display-name lookup.
+	 * @return array
+	 */
+	private function players( string $search ): array {
+		$args = array(
+			'role'    => 'spp_player',
+			'number'  => 30,
+			'orderby' => 'display_name',
+			'fields'  => array( 'ID', 'display_name' ),
+		);
+		if ( '' !== $search ) {
+			$args['search']         = '*' . str_replace( '*', '', $search ) . '*';
+			$args['search_columns'] = array( 'display_name' );
+		}
+		$output = array();
+		foreach ( get_users( $args ) as $account ) {
+			if ( 'player' === self::role( (int) $account->ID ) ) {
+				$output[] = array(
+					'id'   => (int) $account->ID,
+					'name' => sanitize_text_field( $account->display_name ),
+				);
+			}
+		}
+		return $output;
+	}
+
+	/**
+	 * Build one inbox page and navigation links.
+	 *
+	 * @param int $user_id Viewer account.
+	 * @param int $page Inbox page.
+	 * @return array
+	 */
+	private function inbox_page( int $user_id, int $page ): array {
+		$limit = SPP_Message_Store::PAGE_SIZE;
+		$rows  = SPP_Message_Store::inbox( $user_id, $limit + 1, ( $page - 1 ) * $limit );
+		$items = array_slice( $rows, 0, $limit );
+		foreach ( $items as &$row ) {
+			$row['url'] = add_query_arg( 'inbox_page', $page, SPP_Message_Notifications::message_url( $row['id'] ) );
+		}
+		unset( $row );
+		return array(
+			'conversations' => $items,
+			'next_page'     => count( $rows ) > $limit ? add_query_arg( 'inbox_page', $page + 1, spp_page_url( 'dashboard/messages' ) ) : '',
+			'previous_page' => $page > 1 ? add_query_arg( 'inbox_page', $page - 1, spp_page_url( 'dashboard/messages' ) ) : '',
+		);
+	}
+
+	/**
+	 * Check AJAX session and membership. Writes must use POST.
+	 *
+	 * @param bool $write Whether the request may change stored data.
+	 * @return int
+	 */
+	private function verify_ajax( bool $write = false ): int {
+		$user_id = get_current_user_id();
+		$method  = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+		if ( $write && 'post' !== $method ) {
+			$this->ajax_result( SPP_Message_Store::error( 'spp_message_method', __( 'Use POST to update messaging.', 'sports-player-platform' ), 405 ) );
+		}
+		if ( ! current_user_can( 'send_messages' ) || ! self::paid( $user_id ) || ! wp_verify_nonce( self::request( 'nonce' ), 'spp_messaging_nonce' ) ) {
+			$this->ajax_result( SPP_Message_Store::error( 'spp_message_access', __( 'Sign in with an active paid Coach or Player account and reload the page.', 'sports-player-platform' ), 403 ) );
+		}
+		return $user_id;
+	}
+
+	/**
+	 * Retrieve one scalar AJAX request field.
+	 *
+	 * @param string $key Field name.
+	 * @return string
+	 */
+	private static function request( string $key ): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Used to read the nonce and its verified actions. Scalars are sanitized below.
+		$value = $_REQUEST[ $key ] ?? '';
+		return is_string( $value ) ? sanitize_text_field( wp_unslash( $value ) ) : '';
+	}
+
+	/**
+	 * Send a structured AJAX result.
+	 *
+	 * @param array|WP_Error $data Request outcome.
+	 */
+	private function ajax_result( array|WP_Error $data ): never {
+		if ( is_wp_error( $data ) ) {
+			wp_send_json_error( array( 'message' => $data->get_error_message() ), (int) ( $data->get_error_data()['status'] ?? 503 ) );
+		}
+		wp_send_json_success( $data );
+		exit;
+	}
+
+	/**
+	 * Parse a positive integer identifier.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return int
+	 */
+	private static function id( $value ): int {
+		return is_int( $value ) || is_string( $value ) ? (int) filter_var( $value, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) ) : 0;
+	}
+
+	/**
+	 * Validate required text and its character limit.
+	 *
+	 * @param string $value Sanitized text.
+	 * @param int    $limit Maximum characters.
+	 * @return bool
+	 */
+	private static function bounded_text( string $value, int $limit ): bool {
+		return 1 === preg_match( '/\A.{1,' . $limit . '}\z/su', $value );
+	}
+
+	/**
+	 * Render a messaging view.
+	 *
+	 * @param string $name Internal template path.
+	 * @param array  $view Template data.
+	 * @return string
+	 */
+	private static function template( string $name, array $view ): string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Included templates use this data.
+		ob_start();
+		require SPP_PLUGIN_DIR . 'templates/' . $name;
+		return (string) ob_get_clean();
+	}
 }
