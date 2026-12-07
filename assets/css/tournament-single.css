@@ -1,0 +1,82 @@
+.spp-event-single {
+    overflow: hidden;
+    background: radial-gradient(ellipse at 0 28%, #3a2230 0, transparent 42%), #121119;
+    color: #f7f3f8;
+}
+
+.spp-event-container {
+    width: min(1400px, calc(100% - 48px));
+    margin-inline: auto;
+}
+
+.spp-event-hero {
+    position: relative;
+    isolation: isolate;
+    min-height: 650px;
+    display: flex;
+    align-items: flex-end;
+    padding: 100px 0 80px;
+    box-sizing: border-box;
+    border-bottom: 1px solid #46313d;
+}
+
+.spp-event-hero-media,
+.spp-event-hero-shade {
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+}
+
+.spp-event-hero-media img { width: 100%; height: 100%; object-fit: cover; }
+.spp-event-hero-shade { z-index: -1; background: linear-gradient(90deg, #110f17f7 5%, #17131cc2 58%, #17131c73), linear-gradient(0deg, #121119 0, transparent 55%); }
+
+.spp-event-hero-copy { max-width: 900px; margin-inline: max(24px, calc((100% - 1400px) / 2)); }
+.spp-event-back { color: #ddd5e0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-decoration: none; text-transform: uppercase; }
+.spp-event-eyebrow { margin: 42px 0 14px; color: #ff4058; font-size: 12px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+.spp-event-hero h1 { max-width: 1000px; margin: 0; color: #fff; font-size: clamp(44px, 6vw, 88px); line-height: .98; overflow-wrap: anywhere; text-transform: uppercase; }
+.spp-event-summary { max-width: 740px; margin: 28px 0 0; color: #e1dae4; font-size: clamp(17px, 2vw, 23px); line-height: 1.6; }
+
+.spp-event-primary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 34px; }
+.spp-event-button { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; padding: 10px 26px; border-radius: 28px; background: #ed203f; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-decoration: none; text-transform: uppercase; }
+.spp-event-fee { color: #fff; font-size: 25px; font-weight: 800; }
+
+.spp-event-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, .75fr); gap: 28px; align-items: start; padding-block: 72px 100px; }
+.spp-event-panel { padding: clamp(28px, 4vw, 48px); border: 1px solid #3e3340; border-radius: 24px; background: linear-gradient(145deg, #1a1821ed, #211c28ed); }
+.spp-event-panel h2 { margin: 0 0 24px; color: #fff; font-size: clamp(24px, 3vw, 34px); text-transform: uppercase; }
+.spp-event-description h2:not(:first-child) { margin-top: 48px; }
+.spp-event-content,
+.spp-event-description > p { color: #d4ccd7; font-size: 16px; line-height: 1.8; }
+.spp-event-content > :first-child { margin-top: 0; }
+.spp-event-content > :last-child { margin-bottom: 0; }
+
+.spp-event-tags { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0; margin: 0; list-style: none; }
+.spp-event-tags li { position: relative; padding: 16px 16px 16px 42px; border: 1px solid #443946; border-radius: 14px; color: #ddd4e0; background: #ffffff05; }
+.spp-event-tags li::before { content: ""; position: absolute; left: 18px; top: 22px; width: 9px; height: 9px; border-radius: 50%; background: #ee2442; }
+
+.spp-event-facts { display: grid; gap: 0; }
+.spp-event-facts > div { display: grid; gap: 6px; padding: 18px 0; border-bottom: 1px solid #ffffff14; }
+.spp-event-facts > div span { color: #a9a0ad; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.spp-event-facts > div :is(strong, time) { color: #fff; font-size: 16px; line-height: 1.45; }
+.spp-event-button-wide { width: 100%; box-sizing: border-box; margin-top: 28px; }
+.spp-event-closed { margin: 26px 0 0; padding: 14px 16px; border-radius: 12px; background: #ffffff0b; color: #d7cedb; text-align: center; }
+
+.spp-tournament-single-site > .amelia-game-cta { isolation: isolate; overflow: hidden; }
+.spp-event-single :is(a, button):focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+@media (max-width: 900px) {
+    .spp-event-layout { grid-template-columns: 1fr; }
+    .spp-event-hero { min-height: 560px; }
+}
+
+@media (max-width: 600px) {
+    .spp-event-container { width: min(100% - 32px, 1400px); }
+    .spp-event-hero { min-height: 500px; padding: 64px 0 48px; }
+    .spp-event-hero-copy { margin-inline: 16px; }
+    .spp-event-layout { padding-block: 36px 64px; }
+    .spp-event-panel { border-radius: 18px; }
+    .spp-event-tags { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spp-event-single * { scroll-behavior: auto !important; }
+}

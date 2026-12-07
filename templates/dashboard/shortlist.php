@@ -11,15 +11,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-<div class="spp-dashboard-wrap" data-spp-shortlist>
+<div class="spp-dashboard-wrap spp-dashboard-shortlist" data-spp-shortlist>
 	<?php require SPP_PLUGIN_DIR . 'templates/dashboard/nav.php'; ?>
 
-	<h2><?php esc_html_e( 'Saved Players', 'sports-player-platform' ); ?></h2>
+	<header class="spp-dashboard-page-header">
+		<p class="spp-page-eyebrow"><?php esc_html_e( 'Your recruiting focus', 'sports-player-platform' ); ?></p>
+		<div>
+			<h2><?php esc_html_e( 'Saved Players', 'sports-player-platform' ); ?></h2>
+			<p><?php esc_html_e( 'Keep the athletes you are evaluating organized, easy to review, and ready for your next conversation.', 'sports-player-platform' ); ?></p>
+		</div>
+	</header>
 	<p class="spp-notice" data-spp-feedback role="status" tabindex="-1" hidden></p>
-	<p data-spp-empty <?php echo $view['saved_players'] ? 'hidden' : ''; ?>>
+	<div class="spp-dashboard-empty" data-spp-empty <?php echo $view['saved_players'] ? 'hidden' : ''; ?>>
+		<span aria-hidden="true">00</span>
+		<h3><?php esc_html_e( 'No saved players yet', 'sports-player-platform' ); ?></h3>
+		<p>
 		<?php esc_html_e( 'Your shortlist has no published players.', 'sports-player-platform' ); ?>
-		<a href="<?php echo esc_url( get_post_type_archive_link( 'player' ) ); ?>"><?php esc_html_e( 'Browse Players', 'sports-player-platform' ); ?></a>
-	</p>
+		</p>
+		<a class="spp-btn spp-btn-primary" href="<?php echo esc_url( get_post_type_archive_link( 'player' ) ); ?>"><?php esc_html_e( 'Browse Players', 'sports-player-platform' ); ?></a>
+	</div>
 
 	<?php if ( $view['saved_players'] ) : ?>
 		<div class="spp-table-scroll" data-spp-shortlist-table role="region" aria-label="<?php esc_attr_e( 'Saved players', 'sports-player-platform' ); ?>" tabindex="0">

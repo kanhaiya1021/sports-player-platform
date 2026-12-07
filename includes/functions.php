@@ -9,15 +9,53 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Settings keys and required shortcodes for configurable pages.
+ */
+function spp_page_mappings(): array {
+	return array(
+		'login'          => array( 'spp_login_page_id', 'spp_login_form' ),
+		'register'       => array( 'spp_register_page_id', 'spp_register_form' ),
+		'reset-password' => array( 'spp_reset_password_page_id', 'spp_password_reset_form' ),
+		'dashboard'      => array( 'spp_dashboard_page_id', 'spp_dashboard' ),
+		'pricing'        => array( 'spp_pricing_page_id', 'spp_pricing_table' ),
+	);
+}
+
+/**
+ * Check a page for use as a public shortcode destination.
+ */
+function spp_is_mappable_page( ?WP_Post $page, string $shortcode ): bool {
+	return $page && 'page' === $page->post_type && 'publish' === $page->post_status
+		&& '' === $page->post_password && has_shortcode( $page->post_content, $shortcode );
+}
+
+/**
+ * Resolve an administrator's selected page only while it remains eligible.
+ */
+function spp_configured_page( string $path ): ?WP_Post {
+	$mapping = spp_page_mappings()[ $path ] ?? null;
+	if ( ! $mapping ) {
+		return null;
+	}
+	list( $key, $shortcode ) = $mapping;
+	$settings = get_option( 'spp_settings', array() );
+	$page_id  = $settings[ $key ] ?? 0;
+	$page = ( is_int( $page_id ) || is_string( $page_id ) ) && ctype_digit( (string) $page_id ) && (int) $page_id > 0
+		? get_post( (int) $page_id )
+		: null;
+	return spp_is_mappable_page( $page, $shortcode ) ? $page : null;
+}
+
 if ( ! function_exists( 'spp_page_url' ) ) {
 	/**
-	 * Resolve an installed plugin page with either permalink mode.
+	 * Resolve a configured or installed plugin page with either permalink mode.
 	 *
-	 * @param string $path Page path.
+	 * @param string $path Plugin page path.
 	 * @return string Page URL.
 	 */
 	function spp_page_url( string $path ): string {
-		$page = get_page_by_path( $path, OBJECT, 'page' );
+		$page = spp_configured_page( $path ) ?? get_page_by_path( $path, OBJECT, 'page' );
 		$url  = $page && 'publish' === $page->post_status ? get_permalink( $page ) : false;
 		return $url ? $url : home_url( user_trailingslashit( '/' . $path ) );
 	}

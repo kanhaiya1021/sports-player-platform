@@ -50,6 +50,31 @@ if (!class_exists('SPP_Settings')) {
                 'spp-settings'
             );
 
+            add_settings_section(
+                'spp_pages_section',
+                __('Pages', 'sports-player-platform'),
+                null,
+                'spp-settings'
+            );
+
+            $page_labels = [
+                'login'          => __('Login Page', 'sports-player-platform'),
+                'register'       => __('Register Page', 'sports-player-platform'),
+                'reset-password' => __('Reset Password Page', 'sports-player-platform'),
+                'dashboard'      => __('Dashboard Page', 'sports-player-platform'),
+                'pricing'        => __('Pricing Page', 'sports-player-platform'),
+            ];
+            foreach (spp_page_mappings() as $path => [$option, $shortcode]) {
+                add_settings_field(
+                    $option,
+                    $page_labels[$path],
+                    [$this, 'render_page_selector'],
+                    'spp-settings',
+                    'spp_pages_section',
+                    ['option' => $option, 'shortcode' => $shortcode, 'label_for' => $option]
+                );
+            }
+
             add_settings_field(
                 'spp_events_provider_url',
                 __('Events Provider URL', 'sports-player-platform'),
@@ -210,24 +235,44 @@ if (!class_exists('SPP_Settings')) {
                 return $saved;
             }
 
-            $sanitized = array_diff_key($saved, array_flip(['spp_payments_enabled', 'spp_paypal_sandbox', 'spp_require_email_verification', 'spp_ws_enabled']));
+            $sanitized = $saved;
+            foreach (spp_page_mappings() as [$key, $shortcode]) {
+                if (!array_key_exists($key, $options)) {
+                    continue;
+                }
+                $value = $options[$key];
+                if ((is_string($value) || is_int($value)) && ctype_digit((string) $value)) {
+                    $id = (int) $value;
+                    if ($id === 0 || spp_is_mappable_page(get_post($id), $shortcode)) {
+                        $sanitized[$key] = $id;
+                        continue;
+                    }
+                }
 
-            if (isset($options['spp_events_provider_url'])) {
+                add_settings_error(
+                    'spp_settings',
+                    'invalid-' . $key,
+                    sprintf(__('Select a published, non-password-protected page containing [%s]. The previous selection was kept.', 'sports-player-platform'), $shortcode)
+                );
+            }
+
+            foreach (['spp_payments_enabled', 'spp_paypal_sandbox', 'spp_require_email_verification', 'spp_ws_enabled'] as $key) {
+                if (array_key_exists($key, $options)) {
+                    if (in_array($options[$key], [1, '1', true], true)) {
+                        $sanitized[$key] = 1;
+                    } else {
+                        unset($sanitized[$key]);
+                    }
+                }
+            }
+
+            if (isset($options['spp_events_provider_url']) && is_string($options['spp_events_provider_url'])) {
                 $sanitized['spp_events_provider_url'] = esc_url_raw($options['spp_events_provider_url']);
-            }
-            if (isset($options['spp_payments_enabled'])) {
-                $sanitized['spp_payments_enabled'] = 1;
-            }
-            if (isset($options['spp_require_email_verification'])) {
-                $sanitized['spp_require_email_verification'] = 1;
             }
             if (isset($options['spp_active_gateway'])) {
                 $sanitized['spp_active_gateway'] = in_array($options['spp_active_gateway'], ['stripe', 'paypal'], true)
                     ? $options['spp_active_gateway']
                     : 'stripe';
-            }
-            if (isset($options['spp_paypal_sandbox'])) {
-                $sanitized['spp_paypal_sandbox'] = 1;
             }
 
             if (isset($options['spp_priority_support_url']) && is_string($options['spp_priority_support_url'])) {
@@ -247,9 +292,6 @@ if (!class_exists('SPP_Settings')) {
             }
 
             // WebSocket settings.
-            if (isset($options['spp_ws_enabled'])) {
-                $sanitized['spp_ws_enabled'] = 1;
-            }
             if (isset($options['spp_ws_url']) && is_string($options['spp_ws_url'])) {
                 $sanitized['spp_ws_url'] = esc_url_raw($options['spp_ws_url'], ['ws', 'wss']);
             }
@@ -267,6 +309,8 @@ if (!class_exists('SPP_Settings')) {
             ?>
             <div class="wrap">
                 <h1><?php esc_html_e('Sports Player Platform Settings', 'sports-player-platform'); ?></h1>
+
+                <?php settings_errors(); ?>
 
                 <form method="post" action="options.php">
                     <?php
@@ -335,6 +379,7 @@ if (!class_exists('SPP_Settings')) {
             $settings = get_option('spp_settings', []);
             $value    = !empty($settings[$option]);
             ?>
+            <input type="hidden" name="spp_settings[<?php echo esc_attr($option); ?>]" value="0">
             <label for="<?php echo esc_attr($option); ?>">
                 <input type="checkbox" name="spp_settings[<?php echo esc_attr($option); ?>]" id="<?php echo esc_attr($option); ?>" value="1" <?php checked($value, true, true); ?> />
                 <?php echo esc_html($label); ?>
@@ -352,4 +397,35 @@ if (!class_exists('SPP_Settings')) {
             <p class="description"><?php echo esc_html($label); ?> Example: Monthly|$29.00|30 days</p>
             <?php
         }
-    }}
+
+        public function render_page_selector(array $args): void {
+            static $pages;
+            if ($pages === null) {
+                $pages = get_posts([
+                    'post_type'      => 'page',
+                    'post_status'    => 'publish',
+                    'has_password'   => false,
+                    'posts_per_page' => -1,
+                    'orderby'        => ['title' => 'ASC', 'ID' => 'ASC'],
+                ]);
+            }
+
+            $key = $args['option'];
+            $shortcode = $args['shortcode'];
+            $settings = get_option('spp_settings', []);
+            $current = $settings[$key] ?? 0;
+            $current = is_scalar($current) ? (int) $current : 0;
+            ?>
+            <select name="spp_settings[<?php echo esc_attr($key); ?>]" id="<?php echo esc_attr($key); ?>" class="regular-text">
+                <option value="0"><?php esc_html_e('Use default page', 'sports-player-platform'); ?></option>
+                <?php foreach ($pages as $page): ?>
+                    <?php if (spp_is_mappable_page($page, $shortcode)): ?>
+                        <option value="<?php echo esc_attr($page->ID); ?>" <?php selected($current, $page->ID); ?>><?php echo esc_html(get_the_title($page)); ?></option>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </select>
+            <p class="description"><?php echo esc_html(sprintf(__('Required shortcode: [%s]', 'sports-player-platform'), $shortcode)); ?></p>
+            <?php
+        }
+    }
+}

@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class SPP_Pages {
 
-	private const VERSION = '2';
+	private const VERSION = '7';
 
 	/**
 	 * Install missing pages without editing any existing page.
@@ -34,6 +34,12 @@ final class SPP_Pages {
 					'register'               => array( __( 'Register', 'sports-player-platform' ), 'spp_register_form' ),
 					'reset-password'         => array( __( 'Reset Password', 'sports-player-platform' ), 'spp_password_reset_form' ),
 					'verify-email'           => array( __( 'Verify Email', 'sports-player-platform' ), '' ),
+					'contact'                => array( __( 'Contact', 'sports-player-platform' ), 'spp_contact_form' ),
+					'about'                  => array( __( 'About', 'sports-player-platform' ), '' ),
+					'blog'                   => array( __( 'Blog', 'sports-player-platform' ), '' ),
+					'disclaimer'             => array( __( 'Disclaimer', 'sports-player-platform' ), '' ),
+					'privacy-policy'         => array( __( 'Privacy Policy', 'sports-player-platform' ), '' ),
+					'terms-conditions'       => array( __( 'Terms & Conditions', 'sports-player-platform' ), '' ),
 					'pricing'                => array( __( 'Pricing', 'sports-player-platform' ), 'spp_pricing_table' ),
 					'dashboard'              => array( __( 'Dashboard', 'sports-player-platform' ), 'spp_dashboard' ),
 					'dashboard/edit-profile' => array( __( 'Edit Profile', 'sports-player-platform' ), 'spp_edit_profile' ),
@@ -41,6 +47,7 @@ final class SPP_Pages {
 					'dashboard/messages'     => array( __( 'Messages', 'sports-player-platform' ), 'spp_messages' ),
 					'dashboard/shortlist'    => array( __( 'Shortlist', 'sports-player-platform' ), 'spp_shortlist' ),
 					'dashboard/recruiting'   => array( __( 'Recruiting', 'sports-player-platform' ), 'spp_recruiting' ),
+				'rankings'               => array( __( 'Rankings', 'sports-player-platform' ), 'spp_rankings' ),
 				);
 
 				foreach ( $pages as $path => list( $title, $shortcode ) ) {

@@ -1,210 +1,52 @@
 <?php
 /**
- * Rankings Page Template
- * Displays player/team rankings
+ * Public rankings page.
  *
- * @package Sports Player Platform
+ * @package Sports_Player_Platform
  */
 
-if (!defined('ABSPATH')) {
-    exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 
-get_header();
+$amelia_shell = function_exists( 'amelia_render_home_block' ) && wp_is_block_theme();
+if ( ! $amelia_shell ) {
+	get_header();
+}
 ?>
-
+<?php if ( $amelia_shell ) : ?>
+<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head>
+	<meta charset="<?php bloginfo( 'charset' ); ?>">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<?php wp_head(); ?>
+</head>
+<body <?php body_class(); ?>>
+<?php wp_body_open(); ?>
+<div class="wp-site-blocks"><div class="amelia-site spp-rankings-site">
+	<header class="amelia-header-part wp-block-template-part"><?php echo amelia_render_home_block( 'header' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></header>
+<?php endif; ?>
 <main class="spp-rankings-page">
-    <div class="spp-container">
-        <h1 class="spp-page-title">Player Rankings</h1>
-        <p class="spp-page-description">Discover the top athletes in our database, ranked by performance metrics and recruiting potential. Browse by sport and region.</p>
-
-        <div class="spp-rankings-content">
-            <?php echo do_shortcode('[spp_rankings]'); ?>
-
-            <?php if (get_transient('spp_ranking_categories_active') === false) {
-                // Check if there are any ranking categories
-                global $wpdb;
-                $categories = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}spp_ranking_categories WHERE is_active = 1");
-                if (empty($categories)): ?>
-                    <div class="spp-no-rankings">
-                        <div class="spp-no-rankings-icon">📊</div>
-                        <h3>No Rankings Available Yet</h3>
-                        <p>Rankings will be displayed here once the ranking system is populated with data.</p>
-                        <p>Check back soon for player and team rankings across all categories.</p>
-                    </div>
-                <?php endif;
-            } else {
-                $categories = get_transient('spp_ranking_categories_active');
-                if (empty($categories)): ?>
-                    <div class="spp-no-rankings">
-                        <div class="spp-no-rankings-icon">📊</div>
-                        <h3>No Rankings Available Yet</h3>
-                        <p>Rankings are being curated. Check back soon!</p>
-                    </div>
-                <?php endif;
-            } ?>
-        </div>
-    </div>
+	<section class="spp-rankings-hero">
+		<div class="spp-rankings-hero-inner">
+			<p class="spp-rankings-eyebrow"><?php esc_html_e( 'Player performance', 'sports-player-platform' ); ?></p>
+			<h1><?php esc_html_e( 'Player Rankings', 'sports-player-platform' ); ?></h1>
+			<p><?php esc_html_e( 'Explore active athlete standings by category, position, school, and graduation year.', 'sports-player-platform' ); ?></p>
+		</div>
+	</section>
+	<section class="spp-rankings-content">
+		<div class="spp-rankings-container">
+			<?php echo do_shortcode( '[spp_rankings]' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+		</div>
+	</section>
 </main>
-
-<style>
-.spp-rankings-page {
-    padding: 30px 15px;
-}
-
-.spp-page-title {
-    font-size: 36px;
-    margin: 0 0 12px;
-    color: #2c3e50;
-}
-
-.spp-page-description {
-    font-size: 16px;
-    color: #6b7280;
-    margin: 0 0 30px;
-}
-
-.spp-rankings-content {
-    background: #fff;
-    border-radius: 12px;
-    padding: 30px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-}
-
-.spp-rankings-display {
-    margin-top: 20px;
-}
-
-.spp-rankings-display .spp-rankings-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.spp-rankings-display .spp-rankings-table th,
-.spp-rankings-display .spp-rankings-table td {
-    text-align: left;
-    padding: 12px 16px;
-    border-bottom: 1px solid #e5e7eb;
-}
-
-.spp-rankings-display .spp-rankings-table th {
-    background: #f9fafb;
-    font-weight: 600;
-    color: #374151;
-    font-size: 14px;
-    text-transform: uppercase;
-}
-
-.spp-rankings-display .spp-rankings-table td {
-    font-size: 14px;
-}
-
-.spp-rankings-display .spp-rankings-table tr:hover {
-    background: #f3f4f6;
-}
-
-.spp-rankings-display .spp-rankings-table .spp-rank-position {
-    width: 60px;
-    text-align: center;
-    font-weight: 600;
-}
-
-.spp-rankings-display .spp-rank-player-name a {
-    color: #2563eb;
-    text-decoration: none;
-    font-weight: 500;
-}
-
-.spp-rankings-display .spp-rank-player-name a:hover {
-    text-decoration: underline;
-}
-
-.spp-rankings-display .spp-rank-club {
-    color: #6b7280;
-    font-size: 13px;
-}
-
-.spp-rankings-display .spp-no-rankings {
-    text-align: center;
-    padding: 60px 30px;
-    background: #f9fafb;
-    border-radius: 12px;
-    margin-top: 30px;
-}
-
-.spp-rankings-display .spp-no-rankings-icon {
-    font-size: 48px;
-    margin-bottom: 16px;
-}
-
-.spp-rankings-display .spp-no-rankings h3 {
-    font-size: 24px;
-    margin: 0 0 12px;
-    color: #1f2937;
-}
-
-.spp-rankings-display .spp-no-rankings p {
-    color: #6b7280;
-    margin: 0 0 8px;
-}
-
-.spp-rankings-display .spp-rankings-categories {
-    margin-top: 30px;
-}
-
-.spp-ranking-category-card {
-    display: inline-block;
-    background: #f9fafb;
-    border-radius: 8px;
-    padding: 20px;
-    margin: 10px;
-    text-align: center;
-    min-width: 180px;
-}
-
-.spp-ranking-category-card .spp-category-link {
-    color: #2563eb;
-    text-decoration: none;
-    font-weight: 600;
-    font-size: 16px;
-}
-
-.spp-ranking-category-card .spp-category-link:hover {
-    text-decoration: underline;
-}
-
-.spp-ranking-category-card .spp-category-count {
-    color: #6b7280;
-    font-size: 14px;
-    margin-top: 8px;
-}
-
-@media (max-width: 768px) {
-    .spp-rankings-page {
-        padding: 20px 10px;
-    }
-
-    .spp-page-title {
-        font-size: 28px;
-    }
-
-    .spp-rankings-content {
-        padding: 20px;
-    }
-
-    .spp-rankings-display .spp-rankings-table th,
-    .spp-rankings-display .spp-rankings-table td {
-        padding: 8px 12px;
-    }
-
-    .spp-ranking-category-card {
-        min-width: 150px;
-        padding: 15px;
-        margin: 5px;
-    }
-}
-</style>
-
 <?php
-get_footer();
-?>
+if ( $amelia_shell ) {
+	block_footer_area();
+	echo '</div></div>';
+	wp_footer();
+	echo '</body></html>';
+} else {
+	get_footer();
+}

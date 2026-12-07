@@ -1,0 +1,297 @@
+.spp-tournaments-page {
+    position: relative;
+    isolation: isolate;
+    background: radial-gradient(ellipse at 0 30%, #39232e, transparent 45%), #12111a;
+    color: #fff;
+    padding: 110px 24px 90px;
+}
+
+.spp-tournaments-container {
+    max-width: 1403px;
+    margin-inline: auto;
+}
+
+.spp-tournaments-hero {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: 620px;
+    object-fit: cover;
+    object-position: center 30%;
+    opacity: .4;
+    mask-image: linear-gradient(#000 25%, transparent);
+}
+
+.spp-tournaments-intro {
+    max-width: 680px;
+    min-height: 350px;
+}
+
+.spp-tournaments-eyebrow {
+    color: #ff4554;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+}
+
+.spp-tournaments-intro h1 {
+    color: #fff;
+    font-size: clamp(40px, 4vw, 64px);
+    text-transform: uppercase;
+    margin: 18px 0;
+    line-height: 1.1;
+}
+
+.spp-tournaments-intro > p:last-child {
+    color: #d5cdd9;
+    line-height: 1.8;
+}
+
+.spp-tournament-toolbar {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 14px;
+    border-radius: 12px;
+    background: #34303bcc;
+}
+
+.spp-tournament-categories,
+.spp-tournament-views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.spp-tournament-views[hidden] {
+    display: none;
+}
+
+.spp-tournament-categories a,
+.spp-tournament-views button {
+    border: 0;
+    border-radius: 8px;
+    padding: 12px 20px;
+    color: #fff;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.spp-tournament-categories [aria-current],
+.spp-tournament-views [aria-pressed="true"] {
+    background: #e51f39;
+}
+
+.spp-tournament-count {
+    margin: 16px 0;
+    font-size: 14px;
+    color: #c8c0ce;
+}
+
+.spp-tournament-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.spp-tournament-cards[data-layout="list"] {
+    grid-template-columns: 1fr;
+}
+
+.spp-tournament-card {
+    min-width: 0;
+    padding: 32px;
+    border: 1px solid #3b3043;
+    border-radius: 24px;
+    background: linear-gradient(130deg, #191722ed, #201c2aec);
+}
+
+.spp-tournament-card-top {
+    display: grid;
+    grid-template-columns: minmax(100px, 30%) minmax(0, 1fr);
+    gap: 26px;
+    align-items: start;
+}
+
+.spp-tournament-art {
+    display: block;
+    text-decoration: none;
+}
+
+.spp-tournament-art img,
+.spp-tournament-art > span {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    border-radius: 14px;
+    background: #0d0b12;
+}
+
+.spp-tournament-art > span {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    font-size: 18px;
+    color: #fff;
+    text-transform: uppercase;
+}
+
+.spp-tournament-art strong {
+    font-size: 42px;
+    line-height: 1.2;
+}
+
+.spp-tournaments-page .spp-tournament-card h2 {
+    margin: 12px 0 20px;
+    font-size: clamp(22px, 2vw, 30px);
+    line-height: 1.2;
+    color: #fff;
+    text-transform: uppercase;
+}
+
+.spp-tournament-card h2 a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.spp-tournament-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.spp-tournament-button {
+    padding: 10px 20px;
+    border-radius: 24px;
+    background: #e51f39;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.spp-tournament-fee {
+    color: #ff4554;
+    font-weight: 700;
+    font-size: 20px;
+}
+
+.spp-tournament-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    background: #ffffff04;
+    padding: 12px 16px;
+    margin-top: 24px;
+    border-radius: 12px;
+    color: #ddd5e3;
+    font-size: 13px;
+}
+
+.spp-tournament-excerpt,
+.spp-tournament-empty {
+    color: #cdc4d4;
+    font-size: 14px;
+    margin-top: 16px;
+}
+
+.spp-tournament-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+    list-style: none;
+    margin-top: 20px;
+}
+
+.spp-tournament-tags li {
+    border: 1px solid #45404e;
+    padding: 2px 10px;
+    border-radius: 20px;
+    color: #d5cddc;
+    font-size: 12px;
+}
+
+.spp-tournament-pagination {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 40px;
+}
+
+.spp-tournament-pagination .page-numbers {
+    color: #fff;
+    background: #302b39;
+    border-radius: 24px;
+    min-width: 38px;
+    padding: 6px 12px;
+    text-align: center;
+    text-decoration: none;
+}
+
+.spp-tournament-pagination .current {
+    background: #e51f39;
+}
+
+.spp-tournament-site > .amelia-game-cta {
+    isolation: isolate;
+    overflow: hidden;
+}
+
+.spp-tournaments-page :is(a, button):focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 4px;
+}
+
+#spp-tournament-directory[aria-busy="true"] {
+    opacity: .6;
+}
+
+#spp-tournament-status {
+    color: #e0d7e6;
+    font-size: 14px;
+}
+
+@media (max-width: 1000px) {
+    .spp-tournament-cards {
+        grid-template-columns: 1fr;
+    }
+    .spp-tournaments-page {
+        padding-top: 70px;
+    }
+}
+
+@media (max-width: 600px) {
+    .spp-tournaments-page {
+        padding: 50px 18px;
+    }
+    .spp-tournaments-intro {
+        min-height: 280px;
+    }
+    .spp-tournament-toolbar {
+        flex-direction: column;
+    }
+    .spp-tournament-card {
+        padding: 22px;
+    }
+    .spp-tournament-card-top {
+        grid-template-columns: 90px minmax(0, 1fr);
+        gap: 16px;
+    }
+    .spp-tournament-categories a {
+        padding: 10px 14px;
+    }
+}

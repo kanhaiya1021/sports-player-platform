@@ -1,88 +1,24 @@
 <?php
-/**
- * Single Team Template (/teams/{slug}/)
- */
-
-if (!defined('ABSPATH')) {
-    exit;
-}
-
-get_header();
-
-while (have_posts()):
-    the_post();
-    $team_id    = get_the_ID();
-    $team_title = get_the_title();
-    $sport      = (string) get_post_meta($team_id, 'sport', true);
-    $location   = (string) get_post_meta($team_id, 'location', true);
-    $founded    = (string) get_post_meta($team_id, 'founded', true);
-
-    /*
-     * Roster: prefer players explicitly linked to this team post ID via
-     * the 'team_id' meta key (set by the player editor). Fall back to a
-     * school-name LIKE match so legacy data continues to work.
-     */
-    $roster_by_id = new WP_Query([
-        'post_type'              => 'player',
-        'post_status'            => 'publish',
-        'has_password'           => false,
-        'posts_per_page'         => 50,
-        'no_found_rows'          => true,
-        'update_post_term_cache' => false,
-        'meta_query'             => [[
-            'key'   => 'team_id',
-            'value' => $team_id,
-            'type'  => 'NUMERIC',
-        ]],
-    ]);
-
-    if ($roster_by_id->have_posts()) {
-        $roster = $roster_by_id;
-    } else {
-        $roster = new WP_Query([
-            'post_type'              => 'player',
-            'post_status'            => 'publish',
-            'has_password'           => false,
-            'posts_per_page'         => 50,
-            'no_found_rows'          => true,
-            'update_post_term_cache' => false,
-            'meta_query'             => [[
-                'key'     => 'school',
-                'value'   => $team_title,
-                'compare' => 'LIKE',
-            ]],
-        ]);
-    }
-    ?>
-    <main class="spp-public-wrap spp-single-team">
-        <section class="spp-player-hero">
-            <?php if (has_post_thumbnail()): ?>
-                <div class="spp-hero-avatar"><?php the_post_thumbnail('medium', ['class' => 'spp-hero-img']); ?></div>
-            <?php endif; ?>
-            <div class="spp-hero-info">
-                <h1><?php the_title(); ?></h1>
-                <p class="spp-hero-sub"><?php echo esc_html(implode(' • ', array_filter([$sport, $location, $founded ? 'Est. ' . $founded : '']))); ?></p>            </div>
-        </section>
-
-        <div class="spp-box" style="margin-bottom:24px;">
-            <h2><?php esc_html_e('About Team', 'sports-player-platform'); ?></h2>
-            <?php the_content(); ?>
-        </div>
-
-        <section>
-            <h2><?php esc_html_e('Team Roster', 'sports-player-platform'); ?></h2>
-            <?php if ($roster->have_posts()): ?>
-                <div class="spp-players-grid spp-columns-3">
-                    <?php while ($roster->have_posts()): $roster->the_post(); ?>
-                        <?php $player_id = get_the_ID(); include SPP_PLUGIN_DIR . 'templates/player/player-card.php'; ?>
-                    <?php endwhile; wp_reset_postdata(); ?>
-                </div>
-            <?php else: ?>
-                <p><?php esc_html_e('No roster players linked yet.', 'sports-player-platform'); ?></p>
-            <?php endif; ?>
-        </section>
-    </main>
-    <?php
-endwhile;
-
-get_footer();
+/** Dynamic public Team and roster detail page. */
+defined( 'ABSPATH' ) || exit;
+$amelia_shell = function_exists( 'amelia_render_home_block' ) && wp_is_block_theme();
+if ( ! $amelia_shell ) { get_header(); }
+?>
+<?php if ( $amelia_shell ) : ?>
+<!DOCTYPE html><html <?php language_attributes(); ?>><head><meta charset="<?php bloginfo( 'charset' ); ?>"><meta name="viewport" content="width=device-width, initial-scale=1"><?php wp_head(); ?></head>
+<body <?php body_class(); ?>><?php wp_body_open(); ?><div class="wp-site-blocks"><div class="amelia-site spp-team-site"><header class="amelia-header-part wp-block-template-part"><?php echo amelia_render_home_block( 'header' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></header>
+<?php endif; ?>
+<main class="spp-team-single">
+<?php while ( have_posts() ) : the_post(); $id = get_the_ID(); $sport = trim( (string) get_post_meta( $id, 'sport', true ) ); $location = trim( (string) get_post_meta( $id, 'location', true ) ); $founded = trim( (string) get_post_meta( $id, 'founded', true ) ); $roster = SPP_Player_Profile::team_roster( $id ); ?>
+	<section class="spp-team-hero"><div class="spp-team-container spp-team-hero-grid"><div class="spp-team-crest"><?php if ( has_post_thumbnail() ) : the_post_thumbnail( 'large', array( 'fetchpriority' => 'high', 'alt' => '' ) ); else : ?><span aria-hidden="true"><?php echo esc_html( mb_substr( get_the_title(), 0, 1 ) ); ?></span><?php endif; ?></div>
+	<div class="spp-team-hero-copy"><a class="spp-team-back" href="<?php echo esc_url( get_post_type_archive_link( 'team' ) ); ?>">&larr; <?php esc_html_e( 'All teams', 'sports-player-platform' ); ?></a><p class="spp-team-eyebrow"><?php echo esc_html( $sport ?: get_bloginfo( 'name' ) ); ?></p><h1><?php the_title(); ?></h1><?php if ( has_excerpt() ) : ?><p class="spp-team-summary"><?php echo esc_html( wp_strip_all_tags( get_the_excerpt() ) ); ?></p><?php endif; ?>
+	<ul class="spp-team-overview" aria-label="<?php esc_attr_e( 'Team overview', 'sports-player-platform' ); ?>"><?php if ( $location ) : ?><li><strong><?php echo esc_html( $location ); ?></strong><span><?php esc_html_e( 'Home', 'sports-player-platform' ); ?></span></li><?php endif; ?><?php if ( $founded ) : ?><li><strong><?php echo esc_html( $founded ); ?></strong><span><?php esc_html_e( 'Established', 'sports-player-platform' ); ?></span></li><?php endif; ?><li><strong><?php echo esc_html( number_format_i18n( count( $roster ) ) ); ?></strong><span><?php esc_html_e( 'Roster players', 'sports-player-platform' ); ?></span></li></ul></div></div></section>
+	<div class="spp-team-container spp-team-content-grid"><article class="spp-team-panel"><h2><?php esc_html_e( 'About the team', 'sports-player-platform' ); ?></h2><?php if ( trim( (string) get_the_content() ) ) : ?><div class="spp-team-copy"><?php the_content(); ?></div><?php elseif ( has_excerpt() ) : ?><p><?php echo esc_html( wp_strip_all_tags( get_the_excerpt() ) ); ?></p><?php else : ?><p><?php esc_html_e( 'More team information will be added soon.', 'sports-player-platform' ); ?></p><?php endif; ?></article>
+	<section class="spp-team-roster" aria-labelledby="spp-team-roster-title"><div class="spp-team-section-heading"><div><p class="spp-team-eyebrow"><?php esc_html_e( 'Current athletes', 'sports-player-platform' ); ?></p><h2 id="spp-team-roster-title"><?php esc_html_e( 'Team roster', 'sports-player-platform' ); ?></h2></div><span><?php echo esc_html( number_format_i18n( count( $roster ) ) ); ?></span></div>
+	<?php if ( $roster ) : ?><div class="spp-team-roster-grid"><?php foreach ( $roster as $player_id ) : $player_sport = trim( (string) get_post_meta( $player_id, 'sport', true ) ); $position = trim( (string) SPP_Player_Profile::get( $player_id, 'playing_position' ) ); $grad_year = trim( (string) get_post_meta( $player_id, 'graduation_year', true ) ); $avatar = trim( (string) SPP_Player_Profile::get( $player_id, 'avatar_url' ) ); ?>
+		<article class="spp-team-player"><a class="spp-team-player-media" href="<?php echo esc_url( get_permalink( $player_id ) ); ?>"><?php if ( has_post_thumbnail( $player_id ) ) : echo get_the_post_thumbnail( $player_id, 'medium', array( 'loading' => 'lazy', 'alt' => '' ) ); elseif ( $avatar ) : ?><img src="<?php echo esc_url( $avatar ); ?>" alt="" loading="lazy"><?php else : ?><span aria-hidden="true"><?php echo esc_html( mb_substr( get_the_title( $player_id ), 0, 1 ) ); ?></span><?php endif; ?></a><div><h3><a href="<?php echo esc_url( get_permalink( $player_id ) ); ?>"><?php echo esc_html( get_the_title( $player_id ) ); ?></a></h3><p><?php echo esc_html( implode( ' / ', array_filter( array( $player_sport, $position ) ) ) ); ?></p><?php if ( $grad_year ) : ?><span><?php printf( esc_html__( 'Class of %s', 'sports-player-platform' ), esc_html( $grad_year ) ); ?></span><?php endif; ?></div></article>
+	<?php endforeach; ?></div><?php else : ?><p class="spp-team-empty"><?php esc_html_e( 'No public roster players are linked yet.', 'sports-player-platform' ); ?></p><?php endif; ?></section></div>
+<?php endwhile; ?>
+</main>
+<?php if ( function_exists( 'amelia_render_home_block' ) ) { echo amelia_render_home_block( 'game-cta' ); } // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+<?php if ( $amelia_shell ) { block_footer_area(); echo '</div></div>'; wp_footer(); echo '</body></html>'; } else { get_footer(); } ?>

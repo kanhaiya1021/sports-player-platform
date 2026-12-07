@@ -1,119 +1,119 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const toggleBtn = document.getElementById('spp-toggle-create-list');
+    if (typeof sppRecruiting === 'undefined') return;
+
+    const toggle = document.getElementById('spp-toggle-create-list');
     const createForm = document.getElementById('spp-create-list-form');
     const feedback = document.getElementById('spp-recruiting-feedback');
+    const copyShareLink = document.getElementById('spp-copy-share-link');
 
-    const showFeedback = (msg, isError = false) => {
+    if (copyShareLink) {
+        const shareLink = document.getElementById('spp-recruiting-share-link');
+        const copyStatus = document.getElementById('spp-copy-share-status');
+        copyShareLink.hidden = false;
+        copyShareLink.addEventListener('click', async () => {
+            let copied = false;
+            if (navigator.clipboard) {
+                try {
+                    await navigator.clipboard.writeText(shareLink.value);
+                    copied = true;
+                } catch {
+                    // A browser can deny clipboard access. Select the link below.
+                }
+            }
+            if (!copied) {
+                shareLink.focus();
+                shareLink.select();
+                try {
+                    copied = document.execCommand('copy');
+                } catch {
+                    // The selected text can be copied manually.
+                }
+            }
+            copyStatus.hidden = false;
+            copyStatus.textContent = copied ? sppRecruiting.i18n.copied : sppRecruiting.i18n.copyManually;
+        });
+    }
+
+    const showFeedback = (message, isError = false) => {
         if (!feedback) return;
-        feedback.style.display = 'block';
         feedback.className = 'spp-notice ' + (isError ? 'spp-notice-error' : 'spp-notice-success');
-        feedback.textContent = msg;
+        feedback.hidden = false;
+        feedback.textContent = message;
     };
 
-    const withLoading = async (btn, task) => {
-        if (!btn) return task();
-        const prevDisabled = btn.disabled;
-        btn.disabled = true;
-        btn.classList.add('is-loading');
+    const send = async (button, action, body, onSuccess, onError = (message) => showFeedback(message, true)) => {
+        body.set('action', action);
+        body.set('nonce', sppRecruiting.nonce);
+        button.disabled = true;
         try {
-            return await task();
+            const response = await fetch(sppRecruiting.ajaxUrl, { method: 'POST', body });
+            const {success, data} = await response.json();
+            if (!response.ok || !success) {
+                onError(data?.message || sppRecruiting.i18n.error);
+                return;
+            }
+            onSuccess(data);
+        } catch {
+            onError(sppRecruiting.i18n.error);
         } finally {
-            btn.disabled = prevDisabled;
-            btn.classList.remove('is-loading');
+            button.disabled = false;
         }
     };
 
-    if (toggleBtn && createForm) {
-        toggleBtn.addEventListener('click', () => {
-            createForm.style.display = createForm.style.display === 'none' ? 'block' : 'none';
+    if (toggle && createForm) {
+        toggle.addEventListener('click', () => {
+            createForm.hidden = !createForm.hidden;
+            toggle.setAttribute('aria-expanded', String(!createForm.hidden));
+            if (!createForm.hidden) createForm.elements.namedItem('name').focus();
         });
-    }
 
-    if (createForm && typeof sppRecruiting !== 'undefined') {
-        createForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const submitBtn = createForm.querySelector('button[type="submit"]');
-            await withLoading(submitBtn, async () => {
-                const body = new FormData(createForm);
-                body.append('action', 'spp_create_recruiting_list');
-                body.append('nonce', sppRecruiting.nonce);
-
-                const res = await fetch(sppRecruiting.ajaxUrl, { method: 'POST', body });
-                const data = await res.json();
-                if (data.success && data.data?.list_id) {
-                    window.location.search = `?list_id=${data.data.list_id}`;
-                } else {
-                    showFeedback(data.data?.message || sppRecruiting.i18n.error, true);
-                }
+        createForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            send(createForm.querySelector('[type="submit"]'), 'spp_create_recruiting_list', new FormData(createForm), (data) => {
+                const url = new URL(window.location.href);
+                url.searchParams.set('list_id', String(data.list_id));
+                window.location.assign(url);
             });
         });
     }
 
-    // Add to list from single player profile
-    const addToListForm = document.getElementById('spp-add-to-list-form');
-    if (addToListForm && typeof sppRecruiting !== 'undefined') {
-        addToListForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const submitBtn = addToListForm.querySelector('button[type="submit"]');
-            await withLoading(submitBtn, async () => {
-                const body = new FormData(addToListForm);
-                body.append('action', 'spp_add_player_to_list');
-                body.append('nonce', sppRecruiting.nonce);
-
-                const msgEl = document.getElementById('spp-add-to-list-msg');
-                const res = await fetch(sppRecruiting.ajaxUrl, { method: 'POST', body });
-                const data = await res.json();
-                if (msgEl) {
-                    msgEl.textContent = data.success ? sppRecruiting.i18n.added : (data.data?.message || sppRecruiting.i18n.error);
-                }
-            });
+    const addForm = document.getElementById('spp-add-to-list-form');
+    if (addForm) {
+        const status = document.getElementById('spp-add-to-list-msg');
+        addForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            status.textContent = '';
+            send(addForm.querySelector('[type="submit"]'), 'spp_add_player_to_list', new FormData(addForm),
+                () => { status.textContent = sppRecruiting.i18n.added; },
+                (message) => { status.textContent = message; });
         });
     }
 
-    // Save inline notes
-    document.querySelectorAll('.spp-save-list-notes').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-            if (typeof sppRecruiting === 'undefined') return;
-            await withLoading(btn, async () => {
-                const listId = btn.getAttribute('data-list-id');
-                const playerId = btn.getAttribute('data-player-id');
-                const row = btn.closest('tr');
-                const notes = row ? row.querySelector('.spp-list-notes-input')?.value || '' : '';
+    document.querySelectorAll('.spp-save-list-notes, .spp-remove-from-list').forEach((button) => {
+        button.addEventListener('click', () => {
+            const row = button.closest('tr');
+            const listId = Number(button.dataset.listId);
+            const body = new FormData();
+            body.set('list_id', String(listId));
+            body.set('player_id', button.dataset.playerId);
 
-                const body = new FormData();
-                body.append('action', 'spp_update_list_player_notes');
-                body.append('nonce', sppRecruiting.nonce);
-                body.append('list_id', listId);
-                body.append('player_id', playerId);
-                body.append('notes', notes);
+            if (button.classList.contains('spp-save-list-notes')) {
+                body.set('notes', row.querySelector('.spp-list-notes-input').value);
+                send(button, 'spp_update_list_player_notes', body, () => showFeedback(sppRecruiting.i18n.saved));
+                return;
+            }
 
-                const res = await fetch(sppRecruiting.ajaxUrl, { method: 'POST', body });
-                const data = await res.json();
-                showFeedback(data.success ? sppRecruiting.i18n.saved : (data.data?.message || sppRecruiting.i18n.error), !data.success);
-            });
-        });
-    });
-
-    // Remove player from list
-    document.querySelectorAll('.spp-remove-from-list').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-            if (typeof sppRecruiting === 'undefined') return;
-            await withLoading(btn, async () => {
-                const listId = btn.getAttribute('data-list-id');
-                const playerId = btn.getAttribute('data-player-id');
-
-                const body = new FormData();
-                body.append('action', 'spp_remove_player_from_list');
-                body.append('nonce', sppRecruiting.nonce);
-                body.append('list_id', listId);
-                body.append('player_id', playerId);
-
-                const res = await fetch(sppRecruiting.ajaxUrl, { method: 'POST', body });
-                const data = await res.json();
-                if (data.success) {
-                    const row = btn.closest('tr');
-                    if (row) row.remove();
+            send(button, 'spp_remove_player_from_list', body, () => {
+                const table = row.closest('table');
+                row.remove();
+                const count = table.tBodies[0].rows.length;
+                const countLabel = document.querySelector('[data-spp-list-count="' + listId + '"]');
+                if (countLabel) countLabel.textContent = String(count);
+                if (count === 0) {
+                    table.hidden = true;
+                    document.getElementById('spp-recruiting-empty').hidden = false;
                 }
+                showFeedback(sppRecruiting.i18n.removed);
             });
         });
     });

@@ -22,16 +22,16 @@ $spp_compose_target = $view['recipient'] ?? 0;
 		<input type="hidden" name="recipient_id" value="<?php echo esc_attr( $spp_compose_target ); ?>">
 	<?php else : ?>
 		<div class="spp-form-field">
-			<label for="<?php echo esc_attr( $spp_compose_id . '-search' ); ?>"><?php esc_html_e( 'Find a player by name', 'sports-player-platform' ); ?></label>
+			<label for="<?php echo esc_attr( $spp_compose_id . '-search' ); ?>"><?php esc_html_e( 'Find a contact by name', 'sports-player-platform' ); ?></label>
 			<div class="spp-player-picker">
 				<input type="search" id="<?php echo esc_attr( $spp_compose_id . '-search' ); ?>" maxlength="80" data-spp-player-search>
 				<button type="button" class="spp-btn spp-btn-secondary" data-spp-player-find><?php esc_html_e( 'Find', 'sports-player-platform' ); ?></button>
 			</div>
 		</div>
 		<p class="spp-form-field">
-			<label for="<?php echo esc_attr( $spp_compose_id . '-player' ); ?>"><?php esc_html_e( 'Player', 'sports-player-platform' ); ?></label>
+			<label for="<?php echo esc_attr( $spp_compose_id . '-player' ); ?>"><?php esc_html_e( 'Contact', 'sports-player-platform' ); ?></label>
 			<select id="<?php echo esc_attr( $spp_compose_id . '-player' ); ?>" name="recipient_id" required>
-				<option value=""><?php esc_html_e( 'Select a player', 'sports-player-platform' ); ?></option>
+				<option value=""><?php esc_html_e( 'Select a contact', 'sports-player-platform' ); ?></option>
 				<?php foreach ( $view['recipients'] as $spp_player ) : ?>
 					<option value="<?php echo esc_attr( $spp_player['id'] ); ?>"><?php echo esc_html( $spp_player['name'] ); ?></option>
 				<?php endforeach; ?>

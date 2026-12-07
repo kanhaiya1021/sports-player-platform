@@ -61,38 +61,12 @@ final class SPP_Payment {
 	}
 
 	/**
-	 * Return the membership catalogue.
+	 * Return the membership catalogue from the shared pricing source.
 	 *
 	 * @return array
 	 */
 	public static function get_plans(): array {
-		return array(
-			'free'    => array(
-				'id'             => 'free',
-				'name'           => __( 'Free', 'sports-player-platform' ),
-				'price'          => 0.00,
-				'currency'       => 'USD',
-				'interval'       => 'forever',
-				'interval_label' => __( 'Forever', 'sports-player-platform' ),
-			),
-			'monthly' => array(
-				'id'             => 'monthly',
-				'name'           => __( 'Monthly', 'sports-player-platform' ),
-				'price'          => 29.00,
-				'currency'       => 'USD',
-				'interval'       => 'month',
-				'interval_label' => __( 'per month', 'sports-player-platform' ),
-			),
-			'annual'  => array(
-				'id'             => 'annual',
-				'name'           => __( 'Annual', 'sports-player-platform' ),
-				'price'          => 249.00,
-				'currency'       => 'USD',
-				'interval'       => 'year',
-				'interval_label' => __( 'per year', 'sports-player-platform' ),
-				'popular'        => true,
-			),
-		);
+		return SPP_Pricing::get_plans();
 	}
 
 	/**

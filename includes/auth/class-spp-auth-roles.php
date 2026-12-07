@@ -17,7 +17,7 @@ final class SPP_Auth_Roles {
 	public const PLAYER  = 'spp_player';
 	public const PARENT  = 'spp_parent';
 	public const COACH   = 'spp_coach';
-	public const VERSION = '1.2.0';
+	public const VERSION = '1.3.0';
 
 	/**
 	 * Return the roles available through public registration.
@@ -46,7 +46,7 @@ final class SPP_Auth_Roles {
 				$common  = array( 'read', 'list_players', 'browse_players' );
 				$grants  = array(
 					self::PLAYER => array( 'edit_own_profile', 'send_messages' ),
-					self::PARENT => array( 'view_saved_players', 'spp_paid_player_contact' ),
+					self::PARENT => array( 'view_saved_players', 'send_messages', 'spp_paid_player_contact' ),
 					self::COACH  => array( 'view_saved_players', 'track_recruiting', 'create_recruiting_list', 'send_messages', 'spp_paid_player_contact' ),
 				);
 				$managed = array_unique( array_merge( $common, ...array_values( $grants ) ) );

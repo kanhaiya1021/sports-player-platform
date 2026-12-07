@@ -1,0 +1,181 @@
+.spp-pricing-page {
+    padding: 90px 24px 65px;
+    background: radial-gradient(ellipse at 100% 35%, #38212d, transparent 55%), #12111a;
+    color: #fff;
+}
+
+.spp-pricing-intro {
+    text-align: center;
+    max-width: 1200px;
+    margin: 0 auto 55px;
+}
+
+.spp-pricing-intro h1 {
+    color: #fff;
+    font-size: clamp(34px, 3.2vw, 52px);
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+.spp-pricing-intro p {
+    margin-top: 18px;
+    color: #d0c6d5;
+}
+
+.spp-pricing-content {
+    max-width: 1403px;
+    margin-inline: auto;
+}
+
+.spp-pricing-page .spp-pricing {
+    color: #fff;
+    max-width: none;
+    margin: 0;
+}
+
+.spp-pricing-page .spp-pricing-grid {
+    gap: 30px;
+    margin-bottom: 55px;
+}
+
+.spp-pricing-page .spp-pricing-card {
+    position: relative;
+    padding: 40px 32px;
+    border: 1px solid #302a38;
+    border-radius: 20px;
+    background: #1d1b26;
+    scroll-margin-top: 28px;
+}
+
+.spp-pricing-page .spp-pricing-card.is-popular {
+    border-color: #ff4554;
+    background: #231d2a;
+}
+
+.spp-pricing-page .spp-pricing-card.is-current {
+    box-shadow: inset 0 0 0 2px #ff4554;
+}
+
+.spp-pricing-page .spp-pricing-card h3 {
+    color: #ff4554;
+    font-size: 18px;
+    letter-spacing: .15em;
+}
+
+.spp-pricing-page .spp-pricing-price {
+    margin: 22px 0;
+}
+
+.spp-pricing-page .spp-pricing-price strong {
+    color: #ff4554;
+    font-family: var(--amelia-heading-font, sans-serif);
+    font-size: 40px;
+}
+
+.spp-pricing-page .spp-pricing-price span,
+.spp-pricing-page .spp-pricing-description,
+.spp-pricing-page .spp-pricing-features {
+    color: #d4ccd9;
+    font-size: 14px;
+}
+
+.spp-pricing-page .spp-pricing-description {
+    padding-bottom: 22px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid #38303e;
+}
+
+.spp-pricing-page .spp-pricing-features {
+    padding: 0;
+    margin: 0 0 28px;
+    list-style: none;
+}
+
+.spp-pricing-page .spp-pricing-features li {
+    position: relative;
+    padding-left: 24px;
+    line-height: 1.7;
+}
+
+.spp-pricing-page .spp-pricing-features li::before {
+    content: "✓";
+    position: absolute;
+    left: 0;
+    color: #fff;
+}
+
+.spp-pricing-page .spp-pricing-button {
+    color: #fff;
+    background: transparent;
+    border: 1px solid #d9d0df;
+    border-radius: 28px;
+    padding: 12px 24px;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.spp-pricing-page .spp-pricing-button:hover {
+    background: #d91e32;
+    border-color: #d91e32;
+}
+
+.spp-pricing-page .spp-pricing-badge {
+    background: #d91e32;
+    color: #fff;
+    margin-bottom: 20px;
+}
+
+.spp-pricing-page .spp-pricing-current {
+    color: #ff8290;
+}
+
+.spp-pricing-page .spp-pricing-comparison {
+    margin-top: 24px;
+    background: #1d1b26;
+    border-radius: 14px;
+}
+
+.spp-pricing-page .spp-pricing-comparison table {
+    min-width: 600px;
+    font-size: 14px;
+}
+
+.spp-pricing-page .spp-pricing-comparison :is(th, td) {
+    border-color: #3c3343;
+    padding: 16px;
+}
+
+.spp-pricing-note {
+    text-align: center;
+    color: #c2b7c9;
+    font-size: 13px;
+    margin-top: 26px;
+}
+
+.spp-pricing-site > .amelia-game-cta {
+    isolation: isolate;
+    overflow: hidden;
+}
+
+.spp-pricing-page :is(a, button, [tabindex]):focus-visible {
+    outline: 3px solid #ff4554;
+    outline-offset: 4px;
+}
+
+@media (max-width: 1000px) {
+    .spp-pricing-page .spp-pricing-grid {
+        grid-template-columns: 1fr;
+        max-width: 620px;
+        margin-inline: auto;
+    }
+}
+
+@media (max-width: 600px) {
+    .spp-pricing-page {
+        padding: 50px 18px;
+    }
+    .spp-pricing-page .spp-pricing-card {
+        padding: 30px 24px;
+    }
+}

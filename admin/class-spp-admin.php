@@ -49,15 +49,26 @@ if (!class_exists('SPP_Admin')) {
          */
         private function init_hooks(): void {
             add_action('admin_menu', [$this, 'init_admin_menu']);
+            add_action('admin_menu', [$this, 'order_players_submenu'], 100);
+            add_action('admin_init', [$this, 'maybe_redirect_legacy_admin_pages']);
             add_action('admin_enqueue_scripts', [$this, 'enqueue_scripts']);
             add_action('wp_dashboard_setup', [$this, 'register_dashboard_widgets']);
             add_action('rest_api_init', [$this, 'register_rest_routes']);
             add_action('wp_ajax_spp_approve_profile', [$this, 'handle_approve_profile']);
             add_action('wp_ajax_spp_reject_profile', [$this, 'handle_reject_profile']);
             add_action('wp_ajax_spp_search_players', [$this, 'spp_search_players']);
-            add_action('wp_ajax_nopriv_spp_search_players', [$this, 'spp_search_players']);
             add_action('admin_post_spp_admin_update_membership', [$this, 'handle_admin_update_membership']);
             add_action('admin_post_spp_admin_moderate_conversation', [$this, 'handle_admin_moderate_conversation']);
+            add_filter('manage_player_posts_columns', [$this, 'manage_player_posts_columns']);
+            add_action('manage_player_posts_custom_column', [$this, 'manage_player_posts_custom_column'], 10, 2);
+            add_filter('manage_edit-player_sortable_columns', [$this, 'manage_edit_player_sortable_columns']);
+            add_filter('manage_spp_event_posts_columns', [$this, 'manage_spp_event_posts_columns']);
+            add_action('manage_spp_event_posts_custom_column', [$this, 'manage_spp_event_posts_custom_column'], 10, 2);
+            add_filter('manage_spp_coach_profile_posts_columns', [$this, 'manage_spp_coach_profile_posts_columns']);
+            add_action('manage_spp_coach_profile_posts_custom_column', [$this, 'manage_spp_coach_profile_posts_custom_column'], 10, 2);
+            add_action('pre_get_posts', [$this, 'handle_native_list_sorting']);
+            add_filter('posts_orderby', [$this, 'handle_native_status_ordering'], 10, 2);
+            add_filter('post_row_actions', [$this, 'filter_native_row_actions'], 10, 2);
         }
 
         /**
@@ -75,24 +86,69 @@ if (!class_exists('SPP_Admin')) {
                 6
             );
 
+            add_submenu_page(
+                'spp-players',
+                __('All Players', 'sports-player-platform'),
+                __('All Players', 'sports-player-platform'),
+                'manage_options',
+                'edit.php?post_type=player'
+            );
+
+            $this->pages['accounts'] = add_submenu_page(
+                'spp-players',
+                __('Platform Accounts', 'sports-player-platform'),
+                __('Player Accounts', 'sports-player-platform'),
+                'manage_options',
+                'spp-player-accounts',
+                [$this, 'render_platform_accounts_page']
+            );
+
+            $directory_page = add_submenu_page(
+                'spp-players',
+                __('View Player Directory', 'sports-player-platform'),
+                __('View Player Directory', 'sports-player-platform'),
+                'manage_options',
+                'spp-view-player-directory',
+                [$this, 'open_player_directory']
+            );
+            if ($directory_page) {
+                add_action('load-' . $directory_page, [$this, 'open_player_directory']);
+            }
+
             // Profile management submenu
             $this->pages['profile-management'] = add_submenu_page(
                 'spp-players',
-                __('Profile Management', 'sports-player-platform'),
-                __('Profiles', 'sports-player-platform'),
+                __('Profile Review', 'sports-player-platform'),
+                __('Profile Review', 'sports-player-platform'),
                 'manage_options',
                 'spp-profile-management',
                 [$this, 'render_profile_management_page']
             );
 
-            // Teams submenu
-            $this->pages['teams'] = add_submenu_page(
+            add_submenu_page(
                 'spp-players',
+                __('Teams', 'sports-player-platform'),
+                __('Teams', 'sports-player-platform'),
+                'manage_options',
+                'edit.php?post_type=team'
+            );
+
+            // Preserve old bookmarked URLs without adding another visible menu item.
+            add_submenu_page(
+                null,
                 __('Teams', 'sports-player-platform'),
                 __('Teams', 'sports-player-platform'),
                 'manage_options',
                 'spp-teams',
                 [$this, 'render_teams_page']
+            );
+
+            add_submenu_page(
+                'spp-players',
+                __('Coach Profiles', 'sports-player-platform'),
+                __('Coaches', 'sports-player-platform'),
+                'manage_options',
+                'edit.php?post_type=spp_coach_profile'
             );
 
             // Rankings submenu
@@ -105,11 +161,19 @@ if (!class_exists('SPP_Admin')) {
                 [$this, 'render_rankings_page']
             );
 
+            add_submenu_page(
+                'spp-players',
+                __('Tournaments', 'sports-player-platform'),
+                __('Tournaments', 'sports-player-platform'),
+                'manage_options',
+                'edit.php?post_type=spp_event'
+            );
+
             // Memberships submenu
             $this->pages['memberships'] = add_submenu_page(
                 'spp-players',
-                __('Memberships', 'sports-player-platform'),
-                __('Memberships', 'sports-player-platform'),
+                __('Plans & Memberships', 'sports-player-platform'),
+                __('Plans & Memberships', 'sports-player-platform'),
                 'manage_options',
                 'spp-memberships',
                 [$this, 'render_memberships_page']
@@ -118,8 +182,8 @@ if (!class_exists('SPP_Admin')) {
             // Messages moderation submenu
             $this->pages['messages'] = add_submenu_page(
                 'spp-players',
-                __('Messages', 'sports-player-platform'),
-                __('Messages', 'sports-player-platform'),
+                __('Message Center', 'sports-player-platform'),
+                __('Message Center', 'sports-player-platform'),
                 'manage_options',
                 'spp-messages',
                 [$this, 'render_messages_page']
@@ -128,32 +192,370 @@ if (!class_exists('SPP_Admin')) {
             // Reports submenu
             $this->pages['reports'] = add_submenu_page(
                 'spp-players',
-                __('Reports', 'sports-player-platform'),
-                __('Reports', 'sports-player-platform'),
+                __('Analytics', 'sports-player-platform'),
+                __('Analytics', 'sports-player-platform'),
                 'manage_options',
                 'spp-reports',
                 [$this, 'render_reports_page']
+            );
+
+            $this->pages['email-logs'] = add_submenu_page(
+                'spp-players',
+                __('Email Activity', 'sports-player-platform'),
+                __('Email Activity', 'sports-player-platform'),
+                'manage_options',
+                'spp-email-logs',
+                [$this, 'render_email_logs_page']
             );
 
             do_action('spp_admin_menu_created', $this->pages);
         }
 
         /**
+         * List every public platform account, including role-only Parent accounts.
+         */
+        public function render_platform_accounts_page(): void {
+            if (!current_user_can('manage_options')) {
+                wp_die(esc_html__('You do not have permission to view these accounts.', 'sports-player-platform'));
+            }
+
+            $role_labels = SPP_Auth_Roles::registration_roles();
+            $role = isset($_GET['spp_account_role']) && is_string($_GET['spp_account_role'])
+                ? sanitize_key(wp_unslash($_GET['spp_account_role']))
+                : '';
+
+            $per_page = 50;
+            $requested_page = isset($_GET['paged']) && is_string($_GET['paged']) ? (int) $_GET['paged'] : 1;
+            $normalized_page = max(1, min($requested_page, (int) intdiv(PHP_INT_MAX, $per_page)));
+
+            $query_args = [
+                'number' => $per_page,
+                'offset' => ($normalized_page - 1) * $per_page,
+                'orderby' => ['registered', 'ID'],
+                'order' => 'DESC',
+                'role__in' => array_keys($role_labels),
+            ];
+            if ($role && isset($role_labels[$role])) {
+                $query_args['role__in'] = [$role];
+            }
+
+            $user_query = new WP_User_Query($query_args);
+            $total = $user_query->get_total();
+            $total_pages = max(1, (int) ceil($total / $per_page));
+            $paged = max(1, min($normalized_page, $total_pages));
+
+            if ($paged !== $normalized_page) {
+                $query_args['offset'] = ($paged - 1) * $per_page;
+                $query_args['count_total'] = false;
+                $user_query = new WP_User_Query($query_args);
+            }
+            $accounts = $user_query->get_results();
+            $base_url = admin_url('admin.php?page=spp-player-accounts');
+            ?>
+            <div class="wrap">
+                <h1><?php esc_html_e('Player, Coach & Parent Accounts', 'sports-player-platform'); ?></h1>
+                <p><?php esc_html_e('Registered website accounts are listed here even when their Player or Coach profile is still a draft.', 'sports-player-platform'); ?></p>
+                <ul class="subsubsub">
+                    <li><a href="<?php echo esc_url($base_url); ?>" class="<?php echo $role === '' ? 'current' : ''; ?>"><?php esc_html_e('All accounts', 'sports-player-platform'); ?></a></li>
+                    <?php foreach ($role_labels as $role_key => $role_label): ?>
+                        <li> | <a href="<?php echo esc_url(add_query_arg('spp_account_role', $role_key, $base_url)); ?>" class="<?php echo $role === $role_key ? 'current' : ''; ?>"><?php echo esc_html($role_label); ?></a></li>
+                    <?php endforeach; ?>
+                </ul>
+                <table class="wp-list-table widefat fixed striped users">
+                    <thead>
+                        <tr>
+                            <th><?php esc_html_e('Account', 'sports-player-platform'); ?></th>
+                            <th><?php esc_html_e('Role', 'sports-player-platform'); ?></th>
+                            <th><?php esc_html_e('Verification', 'sports-player-platform'); ?></th>
+                            <th><?php esc_html_e('Profile', 'sports-player-platform'); ?></th>
+                            <th><?php esc_html_e('Registered', 'sports-player-platform'); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (!$accounts): ?>
+                            <tr><td colspan="5"><?php esc_html_e('No platform accounts found.', 'sports-player-platform'); ?></td></tr>
+                        <?php endif; ?>
+                        <?php foreach ($accounts as $account): ?>
+                            <?php
+                            $account_role = array_values(array_intersect($account->roles, array_keys($role_labels)))[0] ?? '';
+                            $profile = 'spp_player' === $account_role
+                                ? SPP_Player_Profile::account_profile($account->ID)
+                                : ('spp_coach' === $account_role && class_exists('SPP_Coach_Directory')
+                                    ? SPP_Coach_Directory::account_profile($account->ID)
+                                    : null);
+                            ?>
+                            <tr>
+                                <td>
+                                    <strong><a href="<?php echo esc_url(get_edit_user_link($account->ID)); ?>"><?php echo esc_html($account->display_name); ?></a></strong>
+                                    <br><span><?php echo esc_html($account->user_email); ?></span>
+                                </td>
+                                <td><?php echo esc_html($role_labels[$account_role] ?? $account_role); ?></td>
+                                <td><?php echo SPP_Auth_Verification::is_pending($account->ID) ? esc_html__('Pending verification', 'sports-player-platform') : esc_html__('Verified', 'sports-player-platform'); ?></td>
+                                <td>
+                                    <?php if ($profile): ?>
+                                        <a href="<?php echo esc_url(get_edit_post_link($profile->ID)); ?>"><?php echo esc_html($profile->post_title); ?></a>
+                                        <span class="description">(<?php echo esc_html(get_post_status_object($profile->post_status)->label ?? $profile->post_status); ?>)</span>
+                                    <?php else: ?>
+                                        <span aria-hidden="true">&mdash;</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?php echo esc_html(mysql2date(get_option('date_format') . ' ' . get_option('time_format'), $account->user_registered)); ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+                <?php if ($total_pages > 1): ?>
+                    <div class="tablenav">
+                        <?php
+                        $pagination = paginate_links([
+                            'base'     => admin_url('admin.php?page=spp-player-accounts&paged=%#%'),
+                            'format'   => '',
+                            'current'  => $paged,
+                            'total'    => $total_pages,
+                            'add_args' => urlencode_deep(array_filter(['spp_account_role' => $role], static fn ($value) => $value !== '')),
+                            'before_page_number' => '<span class="screen-reader-text">' . esc_html__('Page ', 'sports-player-platform') . '</span>',
+                        ]);
+                        echo wp_kses_post($pagination);
+                        ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+            <?php
+        }
+
+        /**
+         * Order the Players menu after WordPress and the modules register their links.
+         */
+        public function order_players_submenu(): void {
+            global $submenu;
+
+            if (empty($submenu['spp-players'])) {
+                return;
+            }
+
+            $deduped = [];
+            $seen = [];
+            foreach ($submenu['spp-players'] as $entry) {
+                $slug = $entry[2] ?? '';
+                if (!is_string($slug) || $slug === '' || $slug === 'spp-players' || isset($seen[$slug])) {
+                    continue;
+                }
+                $seen[$slug] = true;
+                $deduped[] = $entry;
+            }
+
+            $positions = array_flip([
+                'edit.php?post_type=player',
+                'spp-profile-management',
+                'spp-view-player-directory',
+                'edit.php?post_type=team',
+                'edit.php?post_type=spp_coach_profile',
+                'spp-rankings',
+                'edit.php?post_type=spp_event',
+                'spp-memberships',
+                'spp-messages',
+                'spp-reports',
+                'spp-email-logs',
+                'spp-pricing',
+                'spp-settings',
+            ]);
+
+            usort($deduped, static fn (array $first, array $second): int =>
+                ($positions[$first[2]] ?? PHP_INT_MAX) <=> ($positions[$second[2]] ?? PHP_INT_MAX)
+            );
+            $submenu['spp-players'] = $deduped;
+        }
+
+        /**
+         * Keep legacy Players/Teams page slugs working by redirecting to native list tables.
+         */
+        public function maybe_redirect_legacy_admin_pages(): void {
+            if (wp_doing_ajax() || !is_admin()) {
+                return;
+            }
+
+            $page = $_GET['page'] ?? '';
+            if (!is_string($page)) {
+                return;
+            }
+
+            $targets = [
+                'spp-players' => admin_url('edit.php?post_type=player'),
+                'spp-teams' => admin_url('edit.php?post_type=team'),
+                'spp-view-player-directory' => get_post_type_archive_link('player') ?: admin_url('edit.php?post_type=player'),
+            ];
+            if (!isset($targets[$page])) {
+                return;
+            }
+
+            $this->redirect_to_native_admin_url($targets[$page]);
+        }
+
+        private function redirect_to_native_admin_url(string $url): void {
+            if (!current_user_can('manage_options')) {
+                wp_die(esc_html__('Unauthorized', 'sports-player-platform'), '', ['response' => 403]);
+            }
+
+            wp_safe_redirect($url);
+            exit;
+        }
+
+        public function manage_player_posts_columns(array $columns): array {
+            return [
+                'cb' => $columns['cb'] ?? '<input type="checkbox" />',
+                'title' => $columns['title'] ?? __('Title', 'sports-player-platform'),
+                'spp_sport' => __('Sport', 'sports-player-platform'),
+                'spp_playing_position' => __('Playing Position', 'sports-player-platform'),
+                'spp_graduation_year' => __('Graduation Year', 'sports-player-platform'),
+                'spp_status' => __('Status', 'sports-player-platform'),
+                'author' => $columns['author'] ?? __('Author', 'sports-player-platform'),
+                'date' => $columns['date'] ?? __('Date', 'sports-player-platform'),
+            ];
+        }
+
+        public function manage_player_posts_custom_column(string $column, int $post_id): void {
+            if ($column === 'spp_sport') {
+                $sport = (string) SPP_Player_Profile::get($post_id, 'sport');
+                echo esc_html($sport !== '' ? $sport : '—');
+                return;
+            }
+            if ($column === 'spp_playing_position') {
+                $position = (string) SPP_Player_Profile::get($post_id, 'playing_position');
+                echo esc_html($position !== '' ? $position : '—');
+                return;
+            }
+            if ($column === 'spp_graduation_year') {
+                $year = (string) SPP_Player_Profile::get($post_id, 'graduation_year');
+                echo esc_html($year !== '' ? $year : '—');
+                return;
+            }
+            if ($column === 'spp_status') {
+                $status = get_post_status_object((string) get_post_status($post_id));
+                $label = $status ? $status->label : '—';
+                if ('publish' === get_post_status($post_id) && get_post_meta($post_id, '_spp_review_requested', true)) {
+                    $label .= ' · ' . __('Review requested', 'sports-player-platform');
+                }
+                echo esc_html($label);
+            }
+        }
+
+        public function manage_edit_player_sortable_columns(array $sortable_columns): array {
+            $sortable_columns['spp_sport'] = 'spp_sport';
+            $sortable_columns['spp_playing_position'] = 'spp_playing_position';
+            $sortable_columns['spp_graduation_year'] = 'spp_graduation_year';
+            $sortable_columns['spp_status'] = 'spp_status';
+            return $sortable_columns;
+        }
+
+        public function manage_spp_event_posts_columns(array $columns): array {
+            return [
+                'cb' => $columns['cb'] ?? '<input type="checkbox" />',
+                'title' => $columns['title'] ?? __('Title', 'sports-player-platform'),
+                'spp_event_start' => __('Start Date', 'sports-player-platform'),
+                'spp_event_deadline' => __('Registration Deadline', 'sports-player-platform'),
+                'spp_event_location' => __('Location', 'sports-player-platform'),
+                'taxonomy-spp_event_category' => __('Tournament Category', 'sports-player-platform'),
+                'spp_status' => __('Status', 'sports-player-platform'),
+                'date' => $columns['date'] ?? __('Date', 'sports-player-platform'),
+            ];
+        }
+
+        public function manage_spp_event_posts_custom_column(string $column, int $post_id): void {
+            if ($column === 'spp_event_start' || $column === 'spp_event_deadline') {
+                $meta_key = $column === 'spp_event_start' ? '_spp_event_start' : '_spp_event_registration_deadline';
+                $time = (int) get_post_meta($post_id, $meta_key, true);
+                $format = get_option('date_format') . ' ' . get_option('time_format');
+                echo esc_html($time > 0 ? wp_date($format, $time) : '—');
+                return;
+            }
+            if ($column === 'spp_event_location') {
+                $location = (string) get_post_meta($post_id, '_spp_event_location', true);
+                echo esc_html($location !== '' ? $location : '—');
+                return;
+            }
+            if ($column === 'spp_status') {
+                $status = get_post_status_object((string) get_post_status($post_id));
+                echo esc_html($status ? $status->label : '—');
+            }
+        }
+
+        public function manage_spp_coach_profile_posts_columns(array $columns): array {
+            return [
+                'cb' => $columns['cb'] ?? '<input type="checkbox" />',
+                'title' => $columns['title'] ?? __('Title', 'sports-player-platform'),
+                'spp_coach_sport' => __('Sport', 'sports-player-platform'),
+                'spp_coach_experience' => __('Experience', 'sports-player-platform'),
+                'spp_status' => __('Status', 'sports-player-platform'),
+                'date' => $columns['date'] ?? __('Date', 'sports-player-platform'),
+            ];
+        }
+
+        public function manage_spp_coach_profile_posts_custom_column(string $column, int $post_id): void {
+            if ($column === 'spp_coach_sport') {
+                $sport = (string) get_post_meta($post_id, '_spp_coach_sport', true);
+                if ($sport === '') {
+                    $sport = (string) get_post_meta($post_id, 'sport', true);
+                }
+                echo esc_html($sport !== '' ? $sport : '—');
+                return;
+            }
+            if ($column === 'spp_coach_experience') {
+                $experience = get_post_meta($post_id, '_spp_coach_experience', true);
+                echo esc_html($experience !== '' ? sprintf(__('%s years', 'sports-player-platform'), $experience) : '—');
+                return;
+            }
+            if ($column === 'spp_status') {
+                $status = get_post_status_object((string) get_post_status($post_id));
+                echo esc_html($status ? $status->label : '—');
+            }
+        }
+
+        public function handle_native_list_sorting(WP_Query $query): void {
+            if (!is_admin() || !$query->is_main_query() || $query->get('post_type') !== 'player') {
+                return;
+            }
+
+            if ($query->get('orderby') === 'spp_sport') {
+                $query->set('meta_key', 'sport');
+                $query->set('orderby', 'meta_value');
+            } elseif ($query->get('orderby') === 'spp_playing_position') {
+                $query->set('meta_key', 'playing_position');
+                $query->set('orderby', 'meta_value');
+            } elseif ($query->get('orderby') === 'spp_graduation_year') {
+                $query->set('meta_key', 'graduation_year');
+                $query->set('orderby', 'meta_value_num');
+            }
+        }
+
+        /**
+         * WordPress does not accept post_status as a native WP_Query orderby key.
+         */
+        public function handle_native_status_ordering(string $orderby, WP_Query $query): string {
+            if (!is_admin() || !$query->is_main_query() || $query->get('post_type') !== 'player' || $query->get('orderby') !== 'spp_status') {
+                return $orderby;
+            }
+
+            global $wpdb;
+            $order = strtoupper((string) $query->get('order')) === 'ASC' ? 'ASC' : 'DESC';
+            return "{$wpdb->posts}.post_status {$order}, {$wpdb->posts}.post_title ASC";
+        }
+
+        public function filter_native_row_actions(array $actions, WP_Post $post): array {
+            if (!in_array($post->post_type, ['player', 'team', 'spp_event', 'spp_coach_profile'], true)) {
+                return $actions;
+            }
+
+            if (isset($actions['view']) && ($post->post_status !== 'publish' || $post->post_password !== '')) {
+                unset($actions['view']);
+            }
+
+            return $actions;
+        }
+
+        /**
          * Enqueue admin scripts
          */
         public function enqueue_scripts(string $hook): void {
-            // Only enqueue on our plugin pages
-            // WordPress generates hook suffixes like: toplevel_page_spp-players, spp-players_page_spp-profile-management
-            $plugin_hooks = [
-                'toplevel_page_spp-players',
-                'spp-players_page_spp-profile-management',
-                'spp-players_page_spp-rankings',
-                'spp-players_page_spp-teams',
-                'spp-players_page_spp-memberships',
-                'spp-players_page_spp-messages',
-                'spp-players_page_spp-reports',
-            ];
-
             // Also allow standard post edit screens (edit.php and post.php appear as page file names)
             // For custom post types, the hook is like edit.php?post_type=XXX or post.php?post=XXX
             $allow_post_screens = (
@@ -163,7 +565,7 @@ if (!class_exists('SPP_Admin')) {
                 strpos($hook, 'edit-player.php') !== false
             );
 
-            if (!in_array($hook, $plugin_hooks) && !$allow_post_screens) {
+            if (!in_array($hook, $this->pages, true) && !$allow_post_screens) {
                 return;
             }
 
@@ -181,11 +583,6 @@ if (!class_exists('SPP_Admin')) {
                 SPP_VERSION,
                 true
             );
-
-            wp_localize_script('spp-admin-js', 'SPP_Ajax', [
-                'ajax_url' => admin_url('admin-ajax.php'),
-                'nonce' => wp_create_nonce('spp_ajax_nonce'),
-            ]);
         }
 
         /**
@@ -222,169 +619,127 @@ if (!class_exists('SPP_Admin')) {
          * Render players page
          */
         public function render_players_page(): void {
-            global $wpdb;
+            $this->redirect_to_native_admin_url(admin_url('edit.php?post_type=player'));
+        }
 
-            // Handle search/filter
-            $search = sanitize_text_field(wp_unslash($_GET['s'] ?? ''));
-
-            $players = [];
-            $players_query = new WP_Query([
-                'post_type' => 'player',
-                'post_status' => ['publish', 'draft', 'pending', 'future', 'private', 'spp_pending', 'rejected'],
-                'posts_per_page' => 50,
-                's' => $search ? $search : '',
-                'no_found_rows' => true,
-            ]);
-
-            if ($players_query->have_posts()) {
-                while ($players_query->have_posts()) {
-                    $players_query->the_post();
-                    $players[] = [
-                        'id' => get_the_ID(),
-                        'title' => get_the_title(),
-                        'sport' => get_post_meta(get_the_ID(), 'sport', true),
-                        'position' => SPP_Player_Profile::get(get_the_ID(), 'playing_position'),
-                        'grad_year' => get_post_meta(get_the_ID(), 'graduation_year', true),
-                        'status' => get_post_status(),
-                    ];
-                }
-                wp_reset_postdata();
+        public function open_player_directory(): void {
+            if (!current_user_can('manage_options')) {
+                wp_die(esc_html__('Unauthorized', 'sports-player-platform'), '', ['response' => 403]);
             }
 
-            // Get all active ranking categories for dropdown
-            $categories = $wpdb->get_results("SELECT id, name FROM {$wpdb->prefix}spp_ranking_categories WHERE is_active = 1 ORDER BY name ASC");
+            $directory_url = get_post_type_archive_link('player');
+            if (!$directory_url) {
+                wp_die(esc_html__('The Player Directory is unavailable.', 'sports-player-platform'), '', ['response' => 404]);
+            }
 
-            ?>
-            <div class="wrap">
-                <h1><?php esc_html_e('Players', 'sports-player-platform'); ?></h1>
-
-                <div class="spp-players-actions">
-                    <form method="get" style="display:inline;">
-                        <input type="hidden" name="page" value="spp-players">
-                        <input type="text" name="s" value="<?php echo esc_attr($search); ?>" placeholder="<?php esc_attr_e('Search players...', 'sports-player-platform'); ?>">
-                        <button type="submit" class="button"><?php esc_html_e('Search', 'sports-player-platform'); ?></button>
-                    </form>
-
-                    <a href="<?php echo esc_url(admin_url('post-new.php?post_type=player')); ?>" class="button button-primary">
-                        <?php esc_html_e('Add New Player', 'sports-player-platform'); ?>
-                    </a>
-                </div>
-
-                <?php if (!empty($players)): ?>
-                    <table class="widefat striped" style="margin-top:20px;">
-                        <thead>
-                            <tr>
-                                <th><?php esc_html_e('Name', 'sports-player-platform'); ?></th>
-                                <th><?php esc_html_e('Sport', 'sports-player-platform'); ?></th>
-                                <th><?php esc_html_e('Position', 'sports-player-platform'); ?></th>
-                                <th><?php esc_html_e('Grad Year', 'sports-player-platform'); ?></th>
-                                <th><?php esc_html_e('Status', 'sports-player-platform'); ?></th>
-                                <th><?php esc_html_e('Actions', 'sports-player-platform'); ?></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($players as $player): ?>
-                                <tr>
-                                    <td><?php echo esc_html($player['title']); ?></td>
-                                    <td><?php echo esc_html($player['sport']); ?></td>
-                                    <td><?php echo esc_html($player['position']); ?></td>
-                                    <td><?php echo esc_html($player['grad_year']); ?></td>
-                                    <td>
-                                        <?php $status = get_post_status_object($player['status']); ?>
-                                        <span class="spp-status <?php echo $player['status'] === 'publish' ? 'spp-status-published' : 'spp-status-pending'; ?>">
-                                            <?php echo esc_html($status ? $status->label : $player['status']); ?>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <a href="<?php echo esc_url(get_edit_post_link($player['id'])); ?>" class="button button-small"><?php esc_html_e('Edit', 'sports-player-platform'); ?></a>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                <?php else: ?>
-                    <p><?php esc_html_e('No players found.', 'sports-player-platform'); ?></p>
-                <?php endif; ?>
-            </div>
-            <?php
+            wp_safe_redirect($directory_url);
+            exit;
         }
 
         /**
          * Render profile management page
          */
         public function render_profile_management_page(): void {
+            if (!current_user_can('manage_options') || !current_user_can('edit_posts')) {
+                wp_die(esc_html__('You do not have permission to access profile management.', 'sports-player-platform'), '', ['response' => 403]);
+            }
+
+            $status = isset($_GET['spp_status']) && is_string($_GET['spp_status']) ? sanitize_key(wp_unslash($_GET['spp_status'])) : '';
+            $profile_id = isset($_GET['profile_id']) && is_string($_GET['profile_id']) ? absint($_GET['profile_id']) : 0;
+            $reviewed = $profile_id && $status === 'approved' ? get_post($profile_id) : null;
+            $published = $reviewed && $reviewed->post_type === 'player' && $reviewed->post_status === 'publish';
+            $edit_link = $published ? get_edit_post_link($profile_id, 'raw') : '';
+            $notices = [
+                'approved' => __('Profile approved successfully.', 'sports-player-platform'),
+                'rejected' => __('Profile rejected.', 'sports-player-platform'),
+            ];
+            $pending = get_posts([
+                'post_type' => 'player',
+                'post_status' => 'spp_pending',
+                'posts_per_page' => -1,
+                'orderby' => ['date' => 'DESC', 'ID' => 'DESC'],
+            ]);
+            $staged = get_posts([
+                'post_type' => 'player',
+                'post_status' => 'publish',
+                'posts_per_page' => -1,
+                'orderby' => ['date' => 'DESC', 'ID' => 'DESC'],
+                'meta_query' => [['key' => '_spp_pending_profile_changes', 'compare' => 'EXISTS']],
+            ]);
+            $players = array_merge($staged, $pending);
+            usort($players, static fn(WP_Post $a, WP_Post $b): int => $b->ID <=> $a->ID);
+            $roles = wp_roles()->get_names();
+            $can_publish = current_user_can('publish_posts');
             ?>
             <div class="wrap">
-                <h1><?php esc_html_e('Profile Management', 'sports-player-platform'); ?></h1>
+                <h1><?php esc_html_e('Profile Review', 'sports-player-platform'); ?></h1>
+                <a href="<?php echo esc_url(admin_url('edit.php?post_type=player')); ?>" class="page-title-action"><?php esc_html_e('All Players', 'sports-player-platform'); ?></a>
+                <hr class="wp-header-end">
 
-                <?php if (isset($_GET['spp_status'])): ?>
-                    <div class="notice notice-<?php echo esc_attr($_GET['spp_status']); ?>">
-                        <p><?php
-                        $status = $_GET['spp_status'];
-                        if ($status === 'approved') {
-                            esc_html_e('Profile approved successfully.', 'sports-player-platform');
-                        } elseif ($status === 'rejected') {
-                            esc_html_e('Profile rejected.', 'sports-player-platform');
-                        }
-                        ?></p>
+                <?php if (isset($notices[$status])): ?>
+                    <div class="notice notice-success is-dismissible">
+                        <p><?php echo esc_html($notices[$status]); ?></p>
+                        <?php if ($published): ?>
+                            <p>
+                                <?php if ($edit_link): ?>
+                                    <a class="button button-small" href="<?php echo esc_url($edit_link); ?>"><?php esc_html_e('Edit player', 'sports-player-platform'); ?></a>
+                                <?php endif; ?>
+                                <a class="button button-small" href="<?php echo esc_url(get_permalink($profile_id)); ?>"><?php esc_html_e('View profile', 'sports-player-platform'); ?></a>
+                            </p>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
 
-                <p><?php esc_html_e('Manage player profile approval workflow here.', 'sports-player-platform'); ?></p>
-
-                <?php if (current_user_can('edit_posts')): ?>
-                    <div class="spp-profile-actions">
-                        <h2><?php esc_html_e('Approve/Reject Profiles', 'sports-player-platform'); ?></h2>
-                        <p><?php esc_html_e('Select a profile to approve or reject.', 'sports-player-platform'); ?></p>
-
-                        <form method="post" action="<?php echo esc_url(admin_url('admin-ajax.php')); ?>">
-                            <?php wp_nonce_field('spp_ajax_nonce', 'nonce'); ?>
-                            <input type="hidden" name="action" value="spp_approve_profile">
-                            <input type="hidden" name="profile_id" id="spp-profile-id">
-                            <button type="button" class="button button-primary" id="spp-approve-btn"><?php esc_html_e('Approve', 'sports-player-platform'); ?></button>
-                            <button type="button" class="button button-secondary" id="spp-reject-btn"><?php esc_html_e('Reject', 'sports-player-platform'); ?></button>
-                        </form>
-                    </div>
-
-                    <div class="spp-profile-list">
-                        <h2><?php esc_html_e('Pending Profiles', 'sports-player-platform'); ?></h2>
-                        <table class="widefat fixed striped">
-                            <thead>
-                                <tr>
-                                    <th><?php esc_html_e('Name', 'sports-player-platform'); ?></th>
-                                    <th><?php esc_html_e('Email', 'sports-player-platform'); ?></th>
-                                    <th><?php esc_html_e('Role', 'sports-player-platform'); ?></th>
-                                    <th><?php esc_html_e('Status', 'sports-player-platform'); ?></th>
-                                    <th><?php esc_html_e('Actions', 'sports-player-platform'); ?></th>
-                                </tr>
-                            </thead>
-                            <tbody>
+                <div class="spp-profile-list">
+                    <h2><?php esc_html_e('Pending Profiles', 'sports-player-platform'); ?></h2>
+                    <table class="widefat fixed striped">
+                        <thead>
+                            <tr>
+                                <th><?php esc_html_e('Name', 'sports-player-platform'); ?></th>
+                                <th><?php esc_html_e('Email', 'sports-player-platform'); ?></th>
+                                <th><?php esc_html_e('Role', 'sports-player-platform'); ?></th>
+                                <th><?php esc_html_e('Status', 'sports-player-platform'); ?></th>
+                                <th><?php esc_html_e('Actions', 'sports-player-platform'); ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($players as $player): ?>
                                 <?php
-                                global $wpdb;
-                                $players = $wpdb->get_results($wpdb->prepare(
-                                    "SELECT ID, post_author, post_status FROM {$wpdb->posts} WHERE post_type = 'player' AND post_status = 'spp_pending' ORDER BY post_date DESC"
-                                ));
-
-                                foreach ($players as $player):
-                                    $author = get_userdata($player->post_author);
+                                $owner = get_userdata(SPP_Player_Profile::owner_id($player));
+                                $name = get_the_title($player) ?: __('Untitled player profile', 'sports-player-platform');
+                                $edit_url = get_edit_post_link($player->ID, 'raw');
+                                $role = $owner->roles[0] ?? '';
+                                $role_label = $owner ? ($roles[$role] ?? $role) : __('No account linked', 'sports-player-platform');
                                 ?>
-                                    <tr>
-                                        <td><?php echo esc_html($author->display_name ?? 'Unknown'); ?></td>
-                                        <td><?php echo esc_html($author->user_email ?? 'N/A'); ?></td>
-                                        <td><?php echo esc_html( $author->roles[0] ?? 'subscriber'); ?></td>
-                                        <td><span class="spp-status spp-status-pending"><?php esc_html_e('Pending', 'sports-player-platform'); ?></span></td>
-                                        <td>
-                                            <button class="spp-approve-row button button-small" data-id="<?php echo esc_attr($player->ID); ?>"><?php esc_html_e('Approve', 'sports-player-platform'); ?></button>
-                                            <button class="spp-reject-row button button-small" data-id="<?php echo esc_attr($player->ID); ?>"><?php esc_html_e('Reject', 'sports-player-platform'); ?></button>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                <?php else: ?>
-                    <p><?php esc_html_e('You do not have permission to access profile management.', 'sports-player-platform'); ?></p>
-                <?php endif; ?>
+                                <tr>
+                                    <td>
+                                        <?php if ($edit_url): ?>
+                                            <a href="<?php echo esc_url($edit_url); ?>"><?php echo esc_html($name); ?></a>
+                                        <?php else: ?>
+                                            <?php echo esc_html($name); ?>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?php echo esc_html($owner->user_email ?? '—'); ?></td>
+                                    <td><?php echo esc_html($role_label !== '' ? translate_user_role($role_label) : '—'); ?></td>
+                                    <td><span class="spp-status spp-status-pending"><?php echo 'publish' === $player->post_status ? esc_html__('Pending update', 'sports-player-platform') : esc_html__('Pending', 'sports-player-platform'); ?></span></td>
+                                    <td>
+                                        <?php if ($can_publish && current_user_can('edit_post', $player->ID)): ?>
+                                            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                                                <input type="hidden" name="nonce" value="<?php echo esc_attr(wp_create_nonce('spp_ajax_nonce')); ?>">
+                                                <input type="hidden" name="profile_id" value="<?php echo esc_attr((string) $player->ID); ?>">
+                                                <button type="submit" name="action" value="spp_approve_profile" class="button button-small button-primary"><?php esc_html_e('Approve', 'sports-player-platform'); ?></button>
+                                                <button type="submit" name="action" value="spp_reject_profile" class="button button-small"><?php esc_html_e('Reject', 'sports-player-platform'); ?></button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                            <?php if (!$players): ?>
+                                <tr><td colspan="5"><?php esc_html_e('No pending profiles.', 'sports-player-platform'); ?></td></tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
             </div>
             <?php
         }
@@ -393,12 +748,7 @@ if (!class_exists('SPP_Admin')) {
          * Render teams page
          */
         public function render_teams_page(): void {
-            ?>
-            <div class="wrap">
-                <h1><?php esc_html_e('Teams', 'sports-player-platform'); ?></h1>
-                <p><?php esc_html_e('Manage team information and rosters.', 'sports-player-platform'); ?></p>
-            </div>
-            <?php
+            $this->redirect_to_native_admin_url(admin_url('edit.php?post_type=team'));
         }
 
         /**
@@ -407,11 +757,19 @@ if (!class_exists('SPP_Admin')) {
         public function render_rankings_page(): void {
             global $wpdb;
 
+            if (!current_user_can('manage_options')) {
+                wp_die(esc_html__('You do not have permission to manage rankings.', 'sports-player-platform'), '', ['response' => 403]);
+            }
+
             // Handle form submissions
-            if (isset($_POST['spp_nonce']) && wp_verify_nonce($_POST['spp_nonce'], 'spp_ranking_category_nonce')) {
-                if (isset($_POST['spp_action']) && $_POST['spp_action'] === 'add_ranking_category') {
-                    $name = sanitize_text_field($_POST['name'] ?? '');
-                    $description = sanitize_textarea_field($_POST['description'] ?? '');
+            $ranking_nonce = isset($_POST['spp_nonce']) && is_string($_POST['spp_nonce']) ? wp_unslash($_POST['spp_nonce']) : '';
+            $ranking_action = isset($_POST['spp_action']) && is_string($_POST['spp_action']) ? sanitize_key(wp_unslash($_POST['spp_action'])) : '';
+            if ($ranking_nonce && wp_verify_nonce($ranking_nonce, 'spp_ranking_category_nonce')) {
+                if ($ranking_action === 'add_ranking_category') {
+                    $raw_name = $_POST['name'] ?? '';
+                    $raw_description = $_POST['description'] ?? '';
+                    $name = is_string($raw_name) ? sanitize_text_field(wp_unslash($raw_name)) : '';
+                    $description = is_string($raw_description) ? sanitize_textarea_field(wp_unslash($raw_description)) : '';
 
                     if (!empty($name)) {
                         $wpdb->insert(
@@ -424,10 +782,12 @@ if (!class_exists('SPP_Admin')) {
                             ['%s', '%s', '%d']
                         );
                     }
-                } elseif (isset($_POST['spp_action']) && $_POST['spp_action'] === 'edit_ranking_category') {
+                } elseif ($ranking_action === 'edit_ranking_category') {
                     $category_id = absint($_POST['category_id'] ?? 0);
-                    $name = sanitize_text_field($_POST['name'] ?? '');
-                    $description = sanitize_textarea_field($_POST['description'] ?? '');
+                    $raw_name = $_POST['name'] ?? '';
+                    $raw_description = $_POST['description'] ?? '';
+                    $name = is_string($raw_name) ? sanitize_text_field(wp_unslash($raw_name)) : '';
+                    $description = is_string($raw_description) ? sanitize_textarea_field(wp_unslash($raw_description)) : '';
 
                     if ($category_id > 0 && !empty($name)) {
                         // Check for duplicate name (excluding current category)
@@ -449,7 +809,7 @@ if (!class_exists('SPP_Admin')) {
                             );
                         }
                     }
-                } elseif (isset($_POST['spp_action']) && $_POST['spp_action'] === 'deactivate_ranking_category') {
+                } elseif ($ranking_action === 'deactivate_ranking_category') {
                     $category_id = absint($_POST['category_id'] ?? 0);
 
                     if ($category_id > 0) {
@@ -459,7 +819,7 @@ if (!class_exists('SPP_Admin')) {
                             ['id' => $category_id]
                         );
                     }
-                } elseif (isset($_POST['spp_action']) && $_POST['spp_action'] === 'activate_ranking_category') {
+                } elseif ($ranking_action === 'activate_ranking_category') {
                     $category_id = absint($_POST['category_id'] ?? 0);
 
                     if ($category_id > 0) {
@@ -469,12 +829,17 @@ if (!class_exists('SPP_Admin')) {
                             ['id' => $category_id]
                         );
                     }
-                } elseif (isset($_POST['spp_action']) && $_POST['spp_action'] === 'import_csv') {
-                    if (!isset($_FILES['rankings_csv']) || $_FILES['rankings_csv']['error'] !== 0) {
+                } elseif ($ranking_action === 'import_csv') {
+                    $upload = $_FILES['rankings_csv'] ?? null;
+                    $upload_name = is_array($upload) && isset($upload['name']) && is_string($upload['name']) ? wp_unslash($upload['name']) : '';
+                    $upload_path = is_array($upload) && isset($upload['tmp_name']) && is_string($upload['tmp_name']) ? $upload['tmp_name'] : '';
+                    $upload_size = is_array($upload) ? absint($upload['size'] ?? 0) : 0;
+                    if (!is_array($upload) || (int) ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
                         $import_error = $_FILES['rankings_csv']['error'] ?? 'upload_error';
+                    } elseif ($upload_size < 1 || $upload_size > 2 * MB_IN_BYTES || !is_uploaded_file($upload_path) || strtolower(pathinfo($upload_name, PATHINFO_EXTENSION)) !== 'csv') {
+                        $import_error = 'invalid_file';
                     } else {
-                        $csv_file = $_FILES['rankings_csv']['tmp_name'];
-                        $handle = fopen($csv_file, 'r');
+                        $handle = fopen($upload_path, 'r');
 
                         if (!$handle) {
                             $import_error = 'open_error';
@@ -483,7 +848,9 @@ if (!class_exists('SPP_Admin')) {
 
                             $imported = 0;
 
-                            while (($row = fgetcsv($handle)) !== false) {
+                            $processed = 0;
+                            while ($processed < 5000 && ($row = fgetcsv($handle, 10000)) !== false) {
+                                $processed++;
                                 if (count($row) < 3) {
                                     continue;
                                 }
@@ -590,6 +957,7 @@ if (!class_exists('SPP_Admin')) {
                     $error_message = match($import_error) {
                         'upload_error' => __('No CSV file uploaded.', 'sports-player-platform'),
                         'open_error' => __('Failed to open CSV file.', 'sports-player-platform'),
+                        'invalid_file' => __('Upload a CSV file no larger than 2 MB.', 'sports-player-platform'),
                         default => __('CSV import failed.', 'sports-player-platform'),
                     };
                     wp_redirect(admin_url('admin.php?page=spp-rankings&import_error=' . urlencode($error_message)));
@@ -597,15 +965,16 @@ if (!class_exists('SPP_Admin')) {
                 }
             }
 
-            if (isset($_POST['spp_nonce']) && wp_verify_nonce($_POST['spp_nonce'], 'spp_assign_ranking_nonce')) {
-                if (isset($_POST['spp_action']) && $_POST['spp_action'] === 'assign_ranking') {
+            if ($ranking_nonce && wp_verify_nonce($ranking_nonce, 'spp_assign_ranking_nonce')) {
+                if ($ranking_action === 'assign_ranking') {
                     $category_id = absint($_POST['ranking_category_id'] ?? 0);
                     $category = $wpdb->get_row($wpdb->prepare("SELECT name FROM {$wpdb->prefix}spp_ranking_categories WHERE id = %d", $category_id));
 
                     if ($category) {
                         $updated_by = get_current_user_id();
 
-                        foreach ($_POST['rankings'] ?? [] as $player_id => $ranking) {
+                        $submitted_rankings = isset($_POST['rankings']) && is_array($_POST['rankings']) ? $_POST['rankings'] : [];
+                        foreach ($submitted_rankings as $player_id => $ranking) {
                             $player_id = absint($player_id);
                             $ranking = absint($ranking);
 
@@ -663,7 +1032,6 @@ if (!class_exists('SPP_Admin')) {
                             }
                         }
 
-                        update_option('spp_rankings_cache_version', time());
                         delete_transient('spp_ranking_categories_active');
                         wp_redirect(admin_url('admin.php?page=spp-rankings&message=' . urlencode(__('Rankings updated successfully.', 'sports-player-platform'))));
                         wp_die();
@@ -686,7 +1054,7 @@ if (!class_exists('SPP_Admin')) {
             $categories = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}spp_ranking_categories ORDER BY name ASC");
 
             ?>
-            <div class="wrap">
+            <div class="wrap spp-admin-screen spp-rankings-admin">
                 <h1><?php esc_html_e('Rankings', 'sports-player-platform'); ?></h1>
 
                 <?php if (isset($message)): ?>
@@ -695,13 +1063,10 @@ if (!class_exists('SPP_Admin')) {
                     </div>
                 <?php endif; ?>
 
-                <h2><?php esc_html_e('Ranking Categories', 'sports-player-platform'); ?></h2>
-                <p><?php esc_html_e('Manage ranking categories for organizing player rankings.', 'sports-player-platform'); ?></p>
-
-                <form method="post" action="">
-                    <?php wp_nonce_field('spp_ranking_category_nonce', 'spp_nonce'); ?>
-                    <input type="hidden" name="spp_action" value="add_ranking_category">
-                    <table class="widefat">
+                <section class="spp-admin-card">
+                    <h2><?php esc_html_e('Ranking Categories', 'sports-player-platform'); ?></h2>
+                    <p><?php esc_html_e('Manage ranking categories for organizing player rankings.', 'sports-player-platform'); ?></p>
+                    <table class="widefat spp-admin-table">
                         <thead>
                             <tr>
                                 <th><?php esc_html_e('Name', 'sports-player-platform'); ?></th>
@@ -717,29 +1082,35 @@ if (!class_exists('SPP_Admin')) {
                                 <tr>
                                     <td><?php echo esc_html($cat->name); ?></td>
                                     <td><?php echo esc_html($cat->description); ?></td>
-                                    <td><?php echo $cat->is_active ? 'Active' : 'Inactive'; ?></td>
                                     <td>
-                                        <a href="<?php echo esc_url(add_query_arg('ranking_category_id', $cat->id, admin_url('admin.php?page=spp-rankings'))); ?>" class="button button-small">
-                                            <?php esc_html_e('View Rankings', 'sports-player-platform'); ?>
-                                        </a>
-                                        <button type="button" class="button button-small spp-edit-category" data-id="<?php echo esc_attr($cat->id); ?>" data-name="<?php echo esc_attr($cat->name); ?>" data-description="<?php echo esc_attr($cat->description); ?>">
-                                            <?php esc_html_e('Edit', 'sports-player-platform'); ?>
-                                        </button>
-                                        <?php if ($cat->is_active): ?>
-                                            <form method="post" style="display:inline;" onsubmit="return confirm('<?php esc_attr_e('Are you sure you want to deactivate this category?', 'sports-player-platform'); ?>');">
-                                                <?php wp_nonce_field('spp_ranking_category_nonce', 'spp_nonce'); ?>
-                                                <input type="hidden" name="spp_action" value="deactivate_ranking_category">
-                                                <input type="hidden" name="category_id" value="<?php echo esc_attr($cat->id); ?>">
-                                                <button type="submit" class="button button-secondary button-small"><?php esc_html_e('Deactivate', 'sports-player-platform'); ?></button>
-                                            </form>
-                                        <?php else: ?>
-                                            <form method="post" style="display:inline;" onsubmit="return confirm('<?php esc_attr_e('Are you sure you want to activate this category?', 'sports-player-platform'); ?>');">
-                                                <?php wp_nonce_field('spp_ranking_category_nonce', 'spp_nonce'); ?>
-                                                <input type="hidden" name="spp_action" value="activate_ranking_category">
-                                                <input type="hidden" name="category_id" value="<?php echo esc_attr($cat->id); ?>">
-                                                <button type="submit" class="button button-secondary button-small"><?php esc_html_e('Activate', 'sports-player-platform'); ?></button>
-                                            </form>
-                                        <?php endif; ?>
+                                        <span class="spp-admin-badge <?php echo $cat->is_active ? 'spp-admin-badge-success' : 'spp-admin-badge-danger'; ?>">
+                                            <?php echo esc_html($cat->is_active ? __('Active', 'sports-player-platform') : __('Inactive', 'sports-player-platform')); ?>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="spp-admin-inline-actions">
+                                            <a href="<?php echo esc_url(add_query_arg('ranking_category_id', $cat->id, admin_url('admin.php?page=spp-rankings'))); ?>" class="button button-small">
+                                                <?php esc_html_e('View Rankings', 'sports-player-platform'); ?>
+                                            </a>
+                                            <button type="button" class="button button-small spp-edit-category" data-id="<?php echo esc_attr($cat->id); ?>" data-name="<?php echo esc_attr($cat->name); ?>" data-description="<?php echo esc_attr($cat->description); ?>">
+                                                <?php esc_html_e('Edit', 'sports-player-platform'); ?>
+                                            </button>
+                                            <?php if ($cat->is_active): ?>
+                                                <form method="post" onsubmit="return confirm('<?php esc_attr_e('Are you sure you want to deactivate this category?', 'sports-player-platform'); ?>');">
+                                                    <input type="hidden" name="spp_nonce" value="<?php echo esc_attr(wp_create_nonce('spp_ranking_category_nonce')); ?>">
+                                                    <input type="hidden" name="spp_action" value="deactivate_ranking_category">
+                                                    <input type="hidden" name="category_id" value="<?php echo esc_attr($cat->id); ?>">
+                                                    <button type="submit" class="button button-secondary button-small"><?php esc_html_e('Deactivate', 'sports-player-platform'); ?></button>
+                                                </form>
+                                            <?php else: ?>
+                                                <form method="post" onsubmit="return confirm('<?php esc_attr_e('Are you sure you want to activate this category?', 'sports-player-platform'); ?>');">
+                                                    <input type="hidden" name="spp_nonce" value="<?php echo esc_attr(wp_create_nonce('spp_ranking_category_nonce')); ?>">
+                                                    <input type="hidden" name="spp_action" value="activate_ranking_category">
+                                                    <input type="hidden" name="category_id" value="<?php echo esc_attr($cat->id); ?>">
+                                                    <button type="submit" class="button button-secondary button-small"><?php esc_html_e('Activate', 'sports-player-platform'); ?></button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -751,65 +1122,71 @@ if (!class_exists('SPP_Admin')) {
                             <?php endif; ?>
                         </tbody>
                     </table>
+                </section>
 
-                    <h3><?php esc_html_e('Add New Category', 'sports-player-platform'); ?></h3>
-                    <table class="form-table">
-                        <tr>
-                            <th scope="row"><?php esc_html_e('Name', 'sports-player-platform'); ?></th>
-                            <td><input type="text" name="name" class="regular-text" required></td>
-                        </tr>
-                        <tr>
-                            <th scope="row"><?php esc_html_e('Description', 'sports-player-platform'); ?></th>
-                            <td><textarea name="description" class="large-text"></textarea></td>
-                        </tr>
-                    </table>
-                    <button type="submit" class="button button-primary"><?php esc_html_e('Add Category', 'sports-player-platform'); ?></button>
+                <div class="spp-admin-card-grid">
+                    <section class="spp-admin-card">
+                        <h3><?php esc_html_e('Add New Category', 'sports-player-platform'); ?></h3>
+                        <form method="post" action="">
+                            <input type="hidden" name="spp_nonce" value="<?php echo esc_attr(wp_create_nonce('spp_ranking_category_nonce')); ?>">
+                            <input type="hidden" name="spp_action" value="add_ranking_category">
+                            <table class="form-table">
+                                <tr>
+                                    <th scope="row"><?php esc_html_e('Name', 'sports-player-platform'); ?></th>
+                                    <td><input type="text" name="name" class="regular-text" required></td>
+                                </tr>
+                                <tr>
+                                    <th scope="row"><?php esc_html_e('Description', 'sports-player-platform'); ?></th>
+                                    <td><textarea name="description" class="large-text"></textarea></td>
+                                </tr>
+                            </table>
+                            <p><button type="submit" class="button button-primary"><?php esc_html_e('Add Category', 'sports-player-platform'); ?></button></p>
+                        </form>
+                    </section>
 
-                    <h3><?php esc_html_e('CSV Import', 'sports-player-platform'); ?></h3>
-                    <p><?php esc_html_e('Import rankings from a CSV file. The CSV should have columns: Player Name, Position, Ranking, Notes (optional), Date (optional).', 'sports-player-platform'); ?></p>
-                    <form method="post" action="" enctype="multipart/form-data">
-                        <?php wp_nonce_field('spp_ranking_category_nonce', 'spp_nonce'); ?>
-                        <input type="hidden" name="spp_action" value="import_csv">
-                        <table class="form-table">
-                            <tr>
-                                <th scope="row"><?php esc_html_e('CSV File', 'sports-player-platform'); ?></th>
-                                <td><input type="file" name="rankings_csv" accept=".csv" required></td>
-                            </tr>
-                        </table>
-                        <button type="submit" class="button button-primary"><?php esc_html_e('Import Rankings', 'sports-player-platform'); ?></button>
-                    </form>
+                    <section class="spp-admin-card">
+                        <h3><?php esc_html_e('CSV Import', 'sports-player-platform'); ?></h3>
+                        <p><?php esc_html_e('Import rankings from a CSV file. The CSV should have columns: Player Name, Position, Ranking, Notes (optional), Date (optional).', 'sports-player-platform'); ?></p>
+                        <form method="post" action="" enctype="multipart/form-data">
+                            <input type="hidden" name="spp_nonce" value="<?php echo esc_attr(wp_create_nonce('spp_ranking_category_nonce')); ?>">
+                            <input type="hidden" name="spp_action" value="import_csv">
+                            <table class="form-table">
+                                <tr>
+                                    <th scope="row"><?php esc_html_e('CSV File', 'sports-player-platform'); ?></th>
+                                    <td><input type="file" name="rankings_csv" accept=".csv" required></td>
+                                </tr>
+                            </table>
+                            <p><button type="submit" class="button button-primary"><?php esc_html_e('Import Rankings', 'sports-player-platform'); ?></button></p>
+                        </form>
+                    </section>
+                </div>
 
-                    <!-- Edit Category Modal -->
-                    <div id="spp-edit-category-modal" class="modal" style="display:none;">
-                        <div class="modal-content" style="background:#fff; padding:20px; border-radius:8px; max-width:500px; margin:0 auto;">
-                            <h3><?php esc_html_e('Edit Ranking Category', 'sports-player-platform'); ?></h3>
-                            <form method="post" action="">
-                                <?php wp_nonce_field('spp_ranking_category_nonce', 'spp_nonce'); ?>
-                                <input type="hidden" name="spp_action" value="edit_ranking_category">
-                                <input type="hidden" name="category_id" id="edit-category-id">
-                                <table class="form-table">
-                                    <tr>
-                                        <th scope="row"><?php esc_html_e('Name', 'sports-player-platform'); ?></th>
-                                        <td><input type="text" name="name" id="edit-category-name" class="regular-text" required></td>
-                                    </tr>
-                                    <tr>
-                                        <th scope="row"><?php esc_html_e('Description', 'sports-player-platform'); ?></th>
-                                        <td><textarea name="description" id="edit-category-description" class="large-text"></textarea></td>
-                                    </tr>
-                                </table>
+                <!-- Edit Category Modal -->
+                <div id="spp-edit-category-modal" class="spp-admin-modal" hidden>
+                    <div class="spp-admin-modal-content">
+                        <button type="button" class="spp-admin-modal-close" id="spp-close-modal" aria-label="<?php esc_attr_e('Close dialog', 'sports-player-platform'); ?>">&times;</button>
+                        <h3><?php esc_html_e('Edit Ranking Category', 'sports-player-platform'); ?></h3>
+                        <form method="post" action="">
+                            <input type="hidden" name="spp_nonce" value="<?php echo esc_attr(wp_create_nonce('spp_ranking_category_nonce')); ?>">
+                            <input type="hidden" name="spp_action" value="edit_ranking_category">
+                            <input type="hidden" name="category_id" id="edit-category-id">
+                            <table class="form-table">
+                                <tr>
+                                    <th scope="row"><?php esc_html_e('Name', 'sports-player-platform'); ?></th>
+                                    <td><input type="text" name="name" id="edit-category-name" class="regular-text" required></td>
+                                </tr>
+                                <tr>
+                                    <th scope="row"><?php esc_html_e('Description', 'sports-player-platform'); ?></th>
+                                    <td><textarea name="description" id="edit-category-description" class="large-text"></textarea></td>
+                                </tr>
+                            </table>
+                            <p class="spp-admin-inline-actions">
                                 <button type="submit" class="button button-primary"><?php esc_html_e('Save Changes', 'sports-player-platform'); ?></button>
                                 <button type="button" class="button button-secondary" id="spp-close-edit-modal"><?php esc_html_e('Cancel', 'sports-player-platform'); ?></button>
-                            </form>
-                        </div>
-                        <div style="position:absolute; top:10px; right:15px; cursor:pointer;" id="spp-close-modal">&times;</div>
+                            </p>
+                        </form>
                     </div>
-                    <style>
-                    .modal {position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; z-index:10000;}
-                    .modal-content {position:relative; background:#fff; padding:20px; border-radius:8px; max-width:500px; margin:0 auto;}
-                    .modal-content h3 {margin-top:0;}
-                    </style>
-
-                </form>
+                </div>
 
                 <?php if (isset($_GET['ranking_category_id']) && $_GET['ranking_category_id'] > 0): ?>
                     <?php
@@ -817,14 +1194,15 @@ if (!class_exists('SPP_Admin')) {
                     $category = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}spp_ranking_categories WHERE id = %d", $category_id));
                     ?>
 
-                    <h3><?php esc_html_e('Rankings for', 'sports-player-platform'); ?>: <?php echo esc_html($category->name); ?></h3>
+                    <section class="spp-admin-card">
+                        <h3><?php esc_html_e('Rankings for', 'sports-player-platform'); ?>: <?php echo esc_html($category->name); ?></h3>
 
-                    <form method="post" action="">
-                        <?php wp_nonce_field('spp_assign_ranking_nonce', 'spp_nonce'); ?>
-                        <input type="hidden" name="spp_action" value="assign_ranking">
-                        <input type="hidden" name="ranking_category_id" value="<?php echo esc_attr($category_id); ?>">
+                        <form method="post" action="">
+                            <input type="hidden" name="spp_nonce" value="<?php echo esc_attr(wp_create_nonce('spp_assign_ranking_nonce')); ?>">
+                            <input type="hidden" name="spp_action" value="assign_ranking">
+                            <input type="hidden" name="ranking_category_id" value="<?php echo esc_attr($category_id); ?>">
 
-                        <table class="widefat">
+                            <table class="widefat spp-admin-table">
                             <thead>
                                 <tr>
                                     <th><?php esc_html_e('Player', 'sports-player-platform'); ?></th>
@@ -858,12 +1236,14 @@ if (!class_exists('SPP_Admin')) {
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
-                        </table>
-                        <button type="submit" class="button button-primary"><?php esc_html_e('Save Rankings', 'sports-player-platform'); ?></button>
-                    </form>
+                            </table>
+                            <p><button type="submit" class="button button-primary"><?php esc_html_e('Save Rankings', 'sports-player-platform'); ?></button></p>
+                        </form>
+                    </section>
 
+                    <section class="spp-admin-card">
                     <h3><?php esc_html_e('Ranking History', 'sports-player-platform'); ?></h3>
-                    <table class="widefat">
+                    <table class="widefat spp-admin-table">
                         <thead>
                             <tr>
                                 <th><?php esc_html_e('Date', 'sports-player-platform'); ?></th>
@@ -904,8 +1284,8 @@ if (!class_exists('SPP_Admin')) {
                             <?php endif; ?>
                         </tbody>
                     </table>
-
                     <p><a href="<?php echo esc_url(add_query_arg('ranking_category_id', false, admin_url('admin.php?page=spp-rankings'))); ?>" class="button"><?php esc_html_e('Back to Categories', 'sports-player-platform'); ?></a></p>
+                    </section>
                 <?php endif; ?>
             </div>
             <?php
@@ -928,12 +1308,16 @@ if (!class_exists('SPP_Admin')) {
         private function ajax_review_player_profile(string $status): void {
             check_ajax_referer('spp_ajax_nonce', 'nonce');
 
-            $result = SPP_Public::get_instance()->review_player_profile(absint($_POST['profile_id'] ?? 0), $status);
+            $profile_id = (int) filter_var(SPP_Dashboard::request_value('profile_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $result = SPP_Public::get_instance()->review_player_profile($profile_id, $status);
             if (is_wp_error($result)) {
                 wp_send_json_error(['message' => $result->get_error_message()], $result->get_error_data());
             }
 
-            wp_send_json_success(['redirect_url' => admin_url('admin.php?page=spp-profile-management&spp_status=' . $result)]);
+            wp_send_json_success(['redirect_url' => add_query_arg([
+                'spp_status' => $result,
+                'profile_id' => $profile_id,
+            ], admin_url('admin.php?page=spp-profile-management'))]);
         }
 
         /**
@@ -1196,7 +1580,7 @@ if (!class_exists('SPP_Admin')) {
 
             wp_add_dashboard_widget(
                 'spp_new_members_widget',
-                __('SPP: New Members This Week', 'sports-player-platform'),
+                __('SPP: New Members (Last 7 Calendar Days)', 'sports-player-platform'),
                 [$this, 'render_new_members_widget']
             );
         }
@@ -1215,25 +1599,16 @@ if (!class_exists('SPP_Admin')) {
         }
 
         /**
-         * Render dashboard widget: New Members This Week.
+         * Render the Dashboard signups and active memberships widget.
          */
         public function render_new_members_widget(): void {
-            global $wpdb;
+            $signups = $this->signup_calendar_report();
 
-            $since = gmdate('Y-m-d H:i:s', strtotime('-7 days'));
-            $new_users = (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT COUNT(*) FROM {$wpdb->users} WHERE user_registered >= %s",
-                $since
-            ));
+            $memberships = $this->active_membership_report();
 
-            $memberships_table = $wpdb->prefix . 'spp_memberships';
-            $active_paid = (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT COUNT(*) FROM {$memberships_table} WHERE status = %s AND type IN ('monthly', 'annual')",
-                'active'
-            ));
-
-            echo '<p><strong>' . esc_html__('New Signups (7 Days):', 'sports-player-platform') . '</strong> ' . absint($new_users) . '</p>';
-            echo '<p><strong>' . esc_html__('Active Paid Memberships:', 'sports-player-platform') . '</strong> ' . absint($active_paid) . '</p>';
+            echo '<p><strong>' . esc_html__('New Signups (Last 7 Calendar Days):', 'sports-player-platform') . '</strong> ' . absint($signups['signups_7d']) . '</p>';
+            echo '<p><strong>' . esc_html__('Active Paid Memberships:', 'sports-player-platform') . '</strong> ' . absint($memberships['active_paid']) . '</p>';
+            $this->render_report_series($signups['daily_signups']);
             echo '<p>';
             echo '<a href="' . esc_url(admin_url('admin.php?page=spp-memberships')) . '" class="button">' . esc_html__('Manage Memberships', 'sports-player-platform') . '</a> ';
             echo '<a href="' . esc_url(admin_url('admin.php?page=spp-reports')) . '" class="button">' . esc_html__('View Reports', 'sports-player-platform') . '</a>';
@@ -1251,14 +1626,20 @@ if (!class_exists('SPP_Admin')) {
             global $wpdb;
             $table = $wpdb->prefix . 'spp_memberships';
 
-            $search = isset($_GET['s']) ? sanitize_text_field(wp_unslash($_GET['s'])) : '';
-            $plan_filter = isset($_GET['plan']) ? sanitize_key(wp_unslash($_GET['plan'])) : '';
-            $status_filter = isset($_GET['status']) ? sanitize_key(wp_unslash($_GET['status'])) : '';
+            $query_value = static fn (string $key): string => isset($_GET[$key]) && is_string($_GET[$key])
+                ? wp_unslash($_GET[$key])
+                : '';
+            $search = sanitize_text_field($query_value('s'));
+            $plan_filter = sanitize_key($query_value('plan'));
+            $status_filter = sanitize_key($query_value('status'));
+            $plan_filter = isset(SPP_Payment::get_plans()[$plan_filter]) ? $plan_filter : '';
+            $status_filter = in_array($status_filter, ['active', 'expired', 'paused', 'cancelled'], true) ? $status_filter : '';
+            $per_page = 20;
 
             $notice = '';
             $notice_type = 'success';
-            if (isset($_GET['spp_notice'])) {
-                $notice_key = sanitize_key(wp_unslash($_GET['spp_notice']));
+            if ('' !== $query_value('spp_notice')) {
+                $notice_key = sanitize_key($query_value('spp_notice'));
                 $messages = [
                     'updated' => __('Membership updated successfully.', 'sports-player-platform'),
                     'extended' => __('Membership expiry extended by 30 days.', 'sports-player-platform'),
@@ -1272,37 +1653,104 @@ if (!class_exists('SPP_Admin')) {
             }
 
             $where = ['1=1'];
-            $params = [];
+            $args = [$table, $wpdb->users];
+            $now = gmdate('Y-m-d H:i:s');
+            $effective_status = "CASE WHEN m.status = 'active' AND m.expires_at IS NOT NULL AND m.expires_at <= %s
+                THEN 'expired' ELSE m.status END";
 
             if ($search !== '') {
                 $like = '%' . $wpdb->esc_like($search) . '%';
                 $where[] = '(u.user_login LIKE %s OR u.user_email LIKE %s OR u.display_name LIKE %s)';
-                $params[] = $like;
-                $params[] = $like;
-                $params[] = $like;
+                array_push($args, $like, $like, $like);
             }
             if ($plan_filter !== '') {
                 $where[] = 'm.type = %s';
-                $params[] = $plan_filter;
+                $args[] = $plan_filter;
             }
             if ($status_filter !== '') {
-                $where[] = 'm.status = %s';
-                $params[] = $status_filter;
+                $where[] = "($effective_status) = %s";
+                array_push($args, $now, $status_filter);
             }
 
-            $where_sql = implode(' AND ', $where);
-            $sql = "SELECT m.*, u.user_login, u.user_email, u.display_name
-                    FROM {$table} m
-                    INNER JOIN {$wpdb->users} u ON u.ID = m.user_id
-                    WHERE {$where_sql}
-                    ORDER BY m.id DESC
-                    LIMIT 100";
+            $from = 'FROM %i m INNER JOIN %i u ON u.ID = m.user_id WHERE ' . implode(' AND ', $where);
+            $total = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) $from", $args));
+            $total_pages = max(1, (int) ceil($total / $per_page));
+            $paged = max(1, min($total_pages, (int) $query_value('paged')));
+            $offset = ($paged - 1) * $per_page;
+            $memberships = $wpdb->get_results($wpdb->prepare(
+                "SELECT m.*, u.user_login, u.user_email, u.display_name,
+                    ($effective_status) AS effective_status,
+                    (SELECT MAX(history.id) FROM %i history WHERE history.user_id = m.user_id) AS current_id
+                 $from ORDER BY m.id DESC LIMIT %d OFFSET %d",
+                [$now, $table, ...$args, $per_page, $offset]
+            ), ARRAY_A);
 
-            $memberships = $params
-                ? $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A)
-                : $wpdb->get_results($sql, ARRAY_A);
+            $pagination = paginate_links([
+                'base'     => admin_url('admin.php?page=spp-memberships&paged=%#%'),
+                'format'   => '',
+                'current'  => $paged,
+                'total'    => $total_pages,
+                'add_args' => urlencode_deep(array_filter(['s' => $search, 'plan' => $plan_filter, 'status' => $status_filter], static fn ($value) => $value !== '')),
+                'before_page_number' => '<span class="screen-reader-text">' . esc_html__('Page ', 'sports-player-platform') . '</span>',
+            ]);
 
             include SPP_PLUGIN_DIR . 'admin/views/memberships.php';
+        }
+
+        /**
+         * Show transactional email attempts for administrators.
+         */
+        public function render_email_logs_page(): void {
+            if (!current_user_can('manage_options')) {
+                wp_die(esc_html__('Unauthorized', 'sports-player-platform'), '', ['response' => 403]);
+            }
+
+            global $wpdb;
+            $filters = [
+                's' => isset($_GET['s']) && is_string($_GET['s']) ? sanitize_text_field(wp_unslash($_GET['s'])) : '',
+                'status' => isset($_GET['status']) && is_string($_GET['status']) ? sanitize_key(wp_unslash($_GET['status'])) : '',
+            ];
+            $statuses = [
+                'sent' => __('Sent', 'sports-player-platform'),
+                'failed' => __('Failed', 'sports-player-platform'),
+            ];
+            if (!isset($statuses[$filters['status']])) {
+                $filters['status'] = '';
+            }
+
+            $from = 'FROM %i WHERE 1=1';
+            $args = [$wpdb->prefix . 'spp_email_logs'];
+            if ($filters['s'] !== '') {
+                $like = '%' . $wpdb->esc_like($filters['s']) . '%';
+                $from .= ' AND (recipient LIKE %s OR subject LIKE %s OR template LIKE %s)';
+                array_push($args, $like, $like, $like);
+            }
+            if ($filters['status'] !== '') {
+                $from .= ' AND status = %s';
+                $args[] = $filters['status'];
+            }
+
+            $per_page = 20;
+            $total = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) $from", $args));
+            $query_failed = $total === null;
+            $total_pages = max(1, (int) ceil((int) $total / $per_page));
+            $requested_page = isset($_GET['paged']) && is_string($_GET['paged']) ? (int) $_GET['paged'] : 1;
+            $paged = max(1, min($total_pages, $requested_page));
+            $logs = [];
+
+            if (!$query_failed && (int) $total > 0) {
+                $logs = $wpdb->get_results($wpdb->prepare(
+                    "SELECT recipient, subject, template, status, error_message, UNIX_TIMESTAMP(sent_at) AS sent_timestamp
+                     $from ORDER BY id DESC LIMIT %d OFFSET %d",
+                    [...$args, $per_page, ($paged - 1) * $per_page]
+                ), ARRAY_A);
+                $query_failed = $wpdb->last_error !== '';
+            }
+
+            $page_url = admin_url('admin.php?page=spp-email-logs');
+            $filtered_url = add_query_arg(urlencode_deep(array_filter($filters, static fn ($value) => $value !== '')), $page_url);
+
+            include SPP_PLUGIN_DIR . 'admin/views/email-logs.php';
         }
 
         /**
@@ -1433,6 +1881,155 @@ if (!class_exists('SPP_Admin')) {
         }
 
         /**
+         * Produce consecutive site-calendar periods, including the current period.
+         */
+        private function report_periods(DateTimeImmutable $current, int $count, string $unit, string $format): array {
+            $periods = [];
+            $start = $current->modify(sprintf('-%d %s', $count - 1, $unit));
+            for ($i = 0; $i < $count; ++$i) {
+                $end = $start->modify('+1 ' . $unit);
+                $periods[] = [
+                    'label' => wp_date($format, $start->getTimestamp()),
+                    'start' => $start->getTimestamp(),
+                    'end'   => $end->getTimestamp(),
+                ];
+                $start = $end;
+            }
+            return $periods;
+        }
+
+        /**
+         * Sum completed USD payments across the reporting periods in one query.
+         */
+        private function revenue_report(): array {
+            global $wpdb;
+
+            $month = current_datetime()->modify('first day of this month')->setTime(0, 0);
+            $year = $month->setDate((int) $month->format('Y'), 1, 1);
+            $series = [
+                'monthly_revenue' => $this->report_periods($month, 12, 'month', 'M Y'),
+                'annual_revenue'  => $this->report_periods($year, 3, 'year', 'Y'),
+            ];
+            $sums = ['COALESCE(SUM(amount), 0)'];
+            $args = [];
+            foreach ($series as $periods) {
+                foreach ($periods as $period) {
+                    $sums[] = 'SUM(CASE WHEN created_at >= FROM_UNIXTIME(%d) AND created_at < FROM_UNIXTIME(%d) THEN amount ELSE 0 END)';
+                    $args[] = $period['start'];
+                    $args[] = $period['end'];
+                }
+            }
+            $args[] = $wpdb->prefix . 'spp_payment_logs';
+            $values = $wpdb->get_row(
+                $wpdb->prepare("SELECT " . implode(', ', $sums) . " FROM %i WHERE status = 'completed' AND currency = 'USD'", $args),
+                ARRAY_N
+            ) ?: [];
+
+            $reports = ['total_revenue' => (float) ($values[0] ?? 0)];
+            $index = 1;
+            foreach ($series as $key => $periods) {
+                foreach ($periods as $period) {
+                    $reports[$key][] = [
+                        'label' => $period['label'],
+                        'value' => (float) ($values[$index++] ?? 0),
+                    ];
+                }
+            }
+            $reports['month_revenue'] = $reports['monthly_revenue'][11]['value'];
+            return $reports;
+        }
+
+        /**
+         * Count signups for today and the previous six site-calendar days.
+         * WordPress registration values are UTC.
+         */
+        private function signup_calendar_report(): array {
+            global $wpdb;
+
+            $periods = $this->report_periods(current_datetime()->setTime(0, 0), 7, 'day', 'D, M j');
+            $sums = [];
+            $args = [];
+            foreach ($periods as $period) {
+                $sums[] = 'SUM(CASE WHEN user_registered >= %s AND user_registered < %s THEN 1 ELSE 0 END)';
+                $args[] = gmdate('Y-m-d H:i:s', $period['start']);
+                $args[] = gmdate('Y-m-d H:i:s', $period['end']);
+            }
+            $args[] = $wpdb->users;
+            $values = $wpdb->get_row($wpdb->prepare('SELECT ' . implode(', ', $sums) . ' FROM %i', $args), ARRAY_N) ?: [];
+
+            $daily_signups = [];
+            foreach ($periods as $index => $period) {
+                $daily_signups[] = ['label' => $period['label'], 'value' => (int) ($values[$index] ?? 0)];
+            }
+
+            return [
+                'daily_signups' => $daily_signups,
+                'signups_7d' => array_sum(array_column($daily_signups, 'value')),
+            ];
+        }
+
+        /**
+         * Rank currently public player profiles by views during the report window.
+         */
+        private function top_viewed_players_report(string $window_start): array {
+            global $wpdb;
+
+            return $wpdb->get_results($wpdb->prepare(
+                "SELECT v.player_id, p.post_title, COUNT(*) AS view_count
+                 FROM %i v
+                 INNER JOIN %i p ON p.ID = v.player_id
+                 WHERE v.viewed_at >= %s
+                   AND p.post_type = 'player' AND p.post_status = 'publish' AND p.post_password = ''
+                 GROUP BY v.player_id, p.post_title
+                 ORDER BY view_count DESC, v.player_id ASC
+                 LIMIT 10",
+                $wpdb->prefix . 'spp_player_views',
+                $wpdb->posts,
+                $window_start
+            ), ARRAY_A) ?: [];
+        }
+
+        /**
+         * Render readable labels and values with a decorative bar for each period.
+         */
+        private function render_report_series(array $series, int $decimals = 0): void {
+            $max = max(1, ...array_column($series, 'value'));
+
+            echo '<ul class="spp-report-series">';
+            foreach ($series as $period) {
+                echo '<li style="display:grid;grid-template-columns:minmax(76px,1fr) minmax(0,2fr) auto;gap:8px;align-items:center">';
+                echo '<span class="spp-report-period">' . esc_html($period['label']) . '</span>';
+                echo '<meter min="0" max="' . esc_attr((string) $max) . '" value="' . esc_attr((string) max(0, $period['value'])) . '" aria-hidden="true" style="width:100%"></meter>';
+                echo '<strong class="spp-report-value">' . esc_html(number_format_i18n($period['value'], $decimals)) . '</strong>';
+                echo '</li>';
+            }
+            echo '</ul>';
+        }
+
+        /**
+         * Count current, unexpired memberships once per account.
+         */
+        private function active_membership_report(): array {
+            global $wpdb;
+
+            $table = $wpdb->prefix . 'spp_memberships';
+            $counts = $wpdb->get_row($wpdb->prepare(
+                "SELECT SUM(m.type IN ('monthly', 'annual')) AS active_paid, SUM(m.type = 'free') AS active_free
+                 FROM %i m INNER JOIN (SELECT MAX(id) AS id FROM %i GROUP BY user_id) current_membership
+                    ON m.id = current_membership.id
+                 WHERE m.status = 'active' AND (m.expires_at IS NULL OR m.expires_at > %s)",
+                $table,
+                $table,
+                gmdate('Y-m-d H:i:s')
+            ), ARRAY_A);
+
+            return [
+                'active_paid' => (int) ($counts['active_paid'] ?? 0),
+                'active_free' => (int) ($counts['active_free'] ?? 0),
+            ];
+        }
+
+        /**
          * Render Reports admin page.
          */
         public function render_reports_page(): void {
@@ -1442,44 +2039,17 @@ if (!class_exists('SPP_Admin')) {
 
             global $wpdb;
             $payments_table      = $wpdb->prefix . 'spp_payment_logs';
-            $memberships_table   = $wpdb->prefix . 'spp_memberships';
-            $views_table         = $wpdb->prefix . 'spp_player_views';
             $messages_table      = $wpdb->prefix . 'spp_messages';
             $conversations_table = $wpdb->prefix . 'spp_conversations';
 
-            $month_start  = gmdate('Y-m-01 00:00:00');
-            $days_7_ago   = gmdate('Y-m-d H:i:s', strtotime('-7 days'));
             $days_14_ago  = gmdate('Y-m-d H:i:s', strtotime('-14 days'));
             $days_30_ago  = gmdate('Y-m-d H:i:s', strtotime('-30 days'));
 
-            // Cache reports for 5 minutes (busted on demand via transient delete).
-            $cache_key = 'spp_admin_reports_' . md5($month_start . $days_30_ago);
+            $cache_key = 'spp_admin_reports_v4_' . md5(wp_timezone_string() . '|' . wp_date('Y-m-d'));
             $reports   = get_transient($cache_key);
 
             if ($reports === false) {
-                $reports = [
-                    'total_revenue' => (float) $wpdb->get_var($wpdb->prepare(
-                        "SELECT COALESCE(SUM(amount), 0) FROM {$payments_table} WHERE status = %s",
-                        'completed'
-                    )),
-                    'month_revenue' => (float) $wpdb->get_var($wpdb->prepare(
-                        "SELECT COALESCE(SUM(amount), 0) FROM {$payments_table} WHERE status = %s AND created_at >= %s",
-                        'completed',
-                        $month_start
-                    )),
-                    'active_paid' => (int) $wpdb->get_var($wpdb->prepare(
-                        "SELECT COUNT(*) FROM {$memberships_table} WHERE status = %s AND type IN ('monthly', 'annual')",
-                        'active'
-                    )),
-                    'active_free' => (int) $wpdb->get_var($wpdb->prepare(
-                        "SELECT COUNT(*) FROM {$memberships_table} WHERE status = %s AND type = %s",
-                        'active',
-                        'free'
-                    )),
-                    'signups_7d'  => (int) $wpdb->get_var($wpdb->prepare(
-                        "SELECT COUNT(*) FROM {$wpdb->users} WHERE user_registered >= %s",
-                        $days_7_ago
-                    )),
+                $reports = $this->revenue_report() + $this->active_membership_report() + [
                     'signups_30d' => (int) $wpdb->get_var($wpdb->prepare(
                         "SELECT COUNT(*) FROM {$wpdb->users} WHERE user_registered >= %s",
                         $days_30_ago
@@ -1492,16 +2062,6 @@ if (!class_exists('SPP_Admin')) {
                         "SELECT COUNT(*) FROM {$conversations_table} WHERE 1 = %d",
                         1
                     )),
-                    'top_viewed_players' => $wpdb->get_results($wpdb->prepare(
-                        "SELECT v.player_id, p.post_title, COUNT(*) AS view_count
-                         FROM {$views_table} v
-                         LEFT JOIN {$wpdb->posts} p ON p.ID = v.player_id
-                         WHERE v.viewed_at >= %s
-                         GROUP BY v.player_id, p.post_title
-                         ORDER BY view_count DESC
-                         LIMIT 10",
-                        $days_30_ago
-                    ), ARRAY_A),
                     'messages_per_day' => $wpdb->get_results($wpdb->prepare(
                         "SELECT DATE(sent_at) AS msg_date, COUNT(*) AS msg_count
                          FROM {$messages_table}
@@ -1521,6 +2081,10 @@ if (!class_exists('SPP_Admin')) {
                 ];
                 set_transient($cache_key, $reports, 5 * MINUTE_IN_SECONDS);
             }
+
+            // Match the uncached Dashboard signups and reflect current profile visibility.
+            $reports += $this->signup_calendar_report();
+            $reports['top_viewed_players'] = $this->top_viewed_players_report($days_30_ago);
 
             include SPP_PLUGIN_DIR . 'admin/views/reports.php';
         }

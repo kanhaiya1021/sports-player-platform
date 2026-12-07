@@ -21,7 +21,7 @@ if ( ! empty( $spp_settings['delete_data_on_uninstall'] ) && $wpdb->has_cap( 'id
 	}
 }
 
-foreach ( array( 'spp_db_version', 'spp_db_phase1_conversation_cursor', 'spp_settings', 'spp_pages_version', 'spp_roles_version' ) as $spp_option ) {
+foreach ( array( 'spp_db_version', 'spp_db_phase1_conversation_cursor', 'spp_settings', 'spp_pricing', 'spp_pages_version', 'spp_roles_version' ) as $spp_option ) {
 	delete_option( $spp_option );
 }
 

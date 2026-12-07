@@ -80,11 +80,14 @@ final class SPP_Messaging {
 	 */
 	public static function role( int $user_id ): string {
 		$user = $user_id ? get_userdata( $user_id ) : false;
-		if ( ! $user || SPP_Auth_Verification::is_pending( $user_id ) || in_array( 'spp_parent', $user->roles, true ) || ! user_can( $user, 'send_messages' ) ) {
+		if ( ! $user || SPP_Auth_Verification::is_pending( $user_id ) || ! user_can( $user, 'send_messages' ) ) {
 			return '';
 		}
 		if ( in_array( 'spp_coach', $user->roles, true ) ) {
 			return 'coach';
+		}
+		if ( in_array( 'spp_parent', $user->roles, true ) ) {
+			return 'parent';
 		}
 		return in_array( 'spp_player', $user->roles, true ) ? 'player' : '';
 	}
@@ -135,7 +138,10 @@ final class SPP_Messaging {
 	 */
 	public function enqueue_view(): void {
 		$user_id = get_current_user_id();
-		if ( wp_script_is( 'spp-messaging', 'enqueued' ) || ! self::paid( $user_id ) ) {
+		$relationship_access = SPP_Guardian::parent_has_approved_player( $user_id )
+			|| SPP_Guardian::player_has_approved_parent( $user_id )
+			|| SPP_Message_Store::conversation_count( $user_id ) > 0;
+		if ( wp_script_is( 'spp-messaging', 'enqueued' ) || ( ! self::paid( $user_id ) && ! $relationship_access ) ) {
 			return;
 		}
 		$relay = $this->get_ws_settings();
@@ -158,8 +164,8 @@ final class SPP_Messaging {
 					'empty'       => __( 'No conversations yet.', 'sports-player-platform' ),
 					'noNotices'   => __( 'You have no unread notifications.', 'sports-player-platform' ),
 					'preferences' => __( 'Email preference saved.', 'sports-player-platform' ),
-					'select'      => __( 'Select a player', 'sports-player-platform' ),
-					'noPlayers'   => __( 'No matching players found.', 'sports-player-platform' ),
+					'select'      => __( 'Select a contact', 'sports-player-platform' ),
+					'noPlayers'   => __( 'No matching contacts found.', 'sports-player-platform' ),
 				),
 			)
 		);
@@ -209,7 +215,11 @@ final class SPP_Messaging {
 			$value = $request->get_param( '_wpnonce' );
 			$nonce = is_string( $value ) ? sanitize_text_field( $value ) : '';
 		}
-		return current_user_can( 'send_messages' ) && self::paid( get_current_user_id() ) && (bool) wp_verify_nonce( $nonce, 'wp_rest' );
+		$user_id = get_current_user_id();
+		$related = SPP_Guardian::parent_has_approved_player( $user_id )
+			|| SPP_Guardian::player_has_approved_parent( $user_id )
+			|| SPP_Message_Store::conversation_count( $user_id ) > 0;
+		return current_user_can( 'send_messages' ) && ( self::paid( $user_id ) || $related ) && (bool) wp_verify_nonce( $nonce, 'wp_rest' );
 	}
 
 	/**
@@ -221,10 +231,11 @@ final class SPP_Messaging {
 	 */
 	public function can_send_message( int $user_id, bool $is_new_conversation = false ): true|WP_Error {
 		$membership = spp_get_user_membership( $user_id );
-		if ( ! self::paid( $user_id, $membership ) || ( $is_new_conversation && 'coach' !== self::role( $user_id ) ) ) {
-			return SPP_Message_Store::error( 'spp_message_access', __( 'Paid Coaches can start conversations, and paid Players can reply.', 'sports-player-platform' ), 403 );
+		$related = SPP_Guardian::parent_has_approved_player( $user_id ) || SPP_Guardian::player_has_approved_parent( $user_id );
+		if ( ! self::paid( $user_id, $membership ) && ! $related && ! ( ! $is_new_conversation && SPP_Message_Store::conversation_count( $user_id ) > 0 ) ) {
+			return SPP_Message_Store::error( 'spp_message_access', __( 'Use an eligible paid or approved family relationship to send messages.', 'sports-player-platform' ), 403 );
 		}
-		if ( 'monthly' === $membership['type'] && $this->get_monthly_sent_count( $user_id ) >= self::MONTHLY_PLAN_LIMIT ) {
+		if ( self::paid( $user_id, $membership ) && 'monthly' === $membership['type'] && $this->get_monthly_sent_count( $user_id ) >= self::MONTHLY_PLAN_LIMIT ) {
 			return SPP_Message_Store::error( 'spp_message_quota', __( 'You have sent 50 messages this month.', 'sports-player-platform' ), 429 );
 		}
 		return true;
@@ -413,10 +424,8 @@ final class SPP_Messaging {
 	public function ajax_recipients(): void {
 		$user = $this->verify_ajax();
 		$text = wp_html_excerpt( sanitize_text_field( self::request( 'search' ) ), 80 );
-		if ( 'coach' !== self::role( $user ) ) {
-			$this->ajax_result( SPP_Message_Store::error( 'spp_message_role', __( 'Only Coaches can start conversations.', 'sports-player-platform' ), 403 ) );
-		}
-		$this->ajax_result( array( 'players' => $this->players( $text ) ) );
+		$recipients = $this->recipients( $text );
+		$this->ajax_result( array( 'players' => $recipients, 'recipients' => $recipients ) );
 	}
 
 	/**
@@ -510,7 +519,9 @@ final class SPP_Messaging {
 	 */
 	public function render_messages_page(): string {
 		$user_id = get_current_user_id();
-		if ( ! self::paid( $user_id ) ) {
+		$inbox   = $this->inbox_page( $user_id, 1 );
+		$has_family = SPP_Guardian::parent_has_approved_player( $user_id ) || SPP_Guardian::player_has_approved_parent( $user_id );
+		if ( ! self::paid( $user_id ) && empty( $inbox['conversations'] ) && ! $has_family ) {
 			return self::access_notice();
 		}
 		$this->enqueue_view();
@@ -529,8 +540,8 @@ final class SPP_Messaging {
 			'page'          => $page,
 			'thread'        => is_wp_error( $open ) ? array() : $open,
 			'thread_error'  => is_wp_error( $open ) ? $open->get_error_message() : '',
-			'compose'       => 'coach' === self::role( $user_id ),
-			'recipients'    => 'coach' === self::role( $user_id ) ? $this->players( '' ) : array(),
+			'compose'       => in_array( self::role( $user_id ), array( 'coach', 'parent', 'player' ), true ),
+			'recipients'    => $this->recipients( '' ),
 			'email_enabled' => SPP_Message_Notifications::email_enabled( $user_id ),
 		);
 		return self::template( 'dashboard/messages.php', $view );
@@ -544,7 +555,13 @@ final class SPP_Messaging {
 	 */
 	public function render_message_form( $atts = array() ): string {
 		$recipient = self::id( is_array( $atts ) ? ( $atts['recipient_id'] ?? null ) : null );
-		if ( ! $recipient || 'player' !== self::role( $recipient ) || 'coach' !== self::role( get_current_user_id() ) || ! self::paid( get_current_user_id() ) ) {
+		$sender_role = self::role( get_current_user_id() );
+		$recipient_role = self::role( $recipient );
+		$pair = array( $sender_role, $recipient_role );
+		$allowed = ( in_array( 'coach', $pair, true ) && in_array( 'player', $pair, true ) )
+			|| ( in_array( 'coach', $pair, true ) && in_array( 'parent', $pair, true ) )
+			|| ( in_array( 'parent', $pair, true ) && in_array( 'player', $pair, true ) );
+		if ( ! $recipient || ! $allowed || ! SPP_Message_Store::relationship_allowed( get_current_user_id(), $recipient ) ) {
 			return '';
 		}
 		$this->enqueue_view();
@@ -565,8 +582,8 @@ final class SPP_Messaging {
 	public static function access_notice(): string {
 		$user  = wp_get_current_user();
 		$label = in_array( 'spp_parent', $user->roles, true )
-			? __( 'Direct messaging is available to paid Coach and Player accounts. Parent plans include access to recruiting contacts when listed.', 'sports-player-platform' )
-			: __( 'Direct messaging requires an active Monthly or Annual Coach or Player plan.', 'sports-player-platform' );
+			? __( 'Parent/Guardian messaging becomes available after a player approves your relationship request.', 'sports-player-platform' )
+			: __( 'Messaging is available to paid accounts and to Players replying to an existing coach conversation.', 'sports-player-platform' );
 		return '<p>' . esc_html( $label ) . ' <a href="' . esc_url( spp_page_url( 'pricing' ) ) . '">' . esc_html__( 'Compare plans', 'sports-player-platform' ) . '</a></p>';
 	}
 
@@ -677,14 +694,14 @@ final class SPP_Messaging {
 	}
 
 	/**
-	 * List verified player IDs and names for the coach composer.
+	 * List relation-eligible recipients for the active account.
 	 *
 	 * @param string $search Optional display-name lookup.
 	 * @return array
 	 */
-	private function players( string $search ): array {
+	private function recipients( string $search ): array {
+		$actor = self::role( get_current_user_id() );
 		$args = array(
-			'role'    => 'spp_player',
 			'number'  => 30,
 			'orderby' => 'display_name',
 			'fields'  => array( 'ID', 'display_name' ),
@@ -693,16 +710,30 @@ final class SPP_Messaging {
 			$args['search']         = '*' . str_replace( '*', '', $search ) . '*';
 			$args['search_columns'] = array( 'display_name' );
 		}
+		$roles = 'coach' === $actor
+			? array( 'spp_player', 'spp_parent' )
+			: ( 'parent' === $actor ? array( 'spp_player', 'spp_coach' ) : array( 'spp_parent' ) );
 		$output = array();
+		$args['role__in'] = $roles;
 		foreach ( get_users( $args ) as $account ) {
-			if ( 'player' === self::role( (int) $account->ID ) ) {
+			$id = (int) $account->ID;
+			if ( '' !== self::role( $id ) && SPP_Message_Store::relationship_allowed( get_current_user_id(), $id ) ) {
 				$output[] = array(
-					'id'   => (int) $account->ID,
+					'id'   => $id,
 					'name' => sanitize_text_field( $account->display_name ),
 				);
 			}
 		}
 		return $output;
+	}
+
+	private function players( string $search ): array {
+		return array_values(
+			array_filter(
+				$this->recipients( $search ),
+				static fn( array $row ): bool => 'player' === self::role( (int) $row['id'] )
+			)
+		);
 	}
 
 	/**
@@ -739,8 +770,11 @@ final class SPP_Messaging {
 		if ( $write && 'post' !== $method ) {
 			$this->ajax_result( SPP_Message_Store::error( 'spp_message_method', __( 'Use POST to update messaging.', 'sports-player-platform' ), 405 ) );
 		}
-		if ( ! current_user_can( 'send_messages' ) || ! self::paid( $user_id ) || ! wp_verify_nonce( self::request( 'nonce' ), 'spp_messaging_nonce' ) ) {
-			$this->ajax_result( SPP_Message_Store::error( 'spp_message_access', __( 'Sign in with an active paid Coach or Player account and reload the page.', 'sports-player-platform' ), 403 ) );
+		$conversation_access = SPP_Message_Store::conversation_count( $user_id ) > 0;
+		$relationship_access = SPP_Guardian::parent_has_approved_player( $user_id )
+			|| SPP_Guardian::player_has_approved_parent( $user_id );
+		if ( ! current_user_can( 'send_messages' ) || ( ! self::paid( $user_id ) && ! $conversation_access && ! $relationship_access ) || ! wp_verify_nonce( self::request( 'nonce' ), 'spp_messaging_nonce' ) ) {
+			$this->ajax_result( SPP_Message_Store::error( 'spp_message_access', __( 'Sign in with an eligible account and reload the page.', 'sports-player-platform' ), 403 ) );
 		}
 		return $user_id;
 	}

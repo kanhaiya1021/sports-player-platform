@@ -93,7 +93,7 @@ function verifyToken(token) {
     }
 
     if (!data || typeof data.uid === 'undefined' || typeof data.exp === 'undefined') {
-        return '0';
+        return null;
     }
     if (Date.now() / 1000 > Number(data.exp)) {
         return null; // expired

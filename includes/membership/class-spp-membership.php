@@ -48,6 +48,7 @@ final class SPP_Membership {
 		add_shortcode( 'spp_membership_status', array( $this, 'render_membership_status' ) );
 		add_shortcode( 'spp_pricing_table', array( 'SPP_Pricing', 'render' ) );
 		add_action( 'wp_enqueue_scripts', array( 'SPP_Pricing', 'maybe_enqueue' ) );
+		add_filter( 'template_include', array( 'SPP_Pricing', 'page_template' ), 25 );
 		add_action( 'template_redirect', array( 'SPP_Pricing', 'protect_account_views' ) );
 	}
 

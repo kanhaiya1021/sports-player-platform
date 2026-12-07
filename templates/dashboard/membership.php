@@ -14,10 +14,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 $plan   = $view['plan'];
 $record = $view['record'];
 ?>
-<div class="spp-dashboard-wrap">
+<div class="spp-dashboard-wrap spp-dashboard-membership">
 	<?php require SPP_PLUGIN_DIR . 'templates/dashboard/nav.php'; ?>
 
-	<h2><?php esc_html_e( 'My Membership', 'sports-player-platform' ); ?></h2>
+	<header class="spp-dashboard-page-header">
+		<p class="spp-page-eyebrow"><?php esc_html_e( 'Plan, billing and access', 'sports-player-platform' ); ?></p>
+		<div>
+			<h2><?php esc_html_e( 'My Membership', 'sports-player-platform' ); ?></h2>
+			<p><?php esc_html_e( 'Review your current access, manage your subscription, and follow your payment history from one place.', 'sports-player-platform' ); ?></p>
+		</div>
+	</header>
 	<?php if ( $view['returned'] && 'free' === $plan['type'] ) : ?>
 		<p class="spp-notice spp-notice-info"><?php esc_html_e( 'Your membership will update when the payment provider confirms your payment.', 'sports-player-platform' ); ?></p>
 	<?php endif; ?>
@@ -74,7 +80,11 @@ $record = $view['record'];
 
 	<h3><?php esc_html_e( 'Payment History', 'sports-player-platform' ); ?></h3>
 	<?php if ( ! $view['payment_logs'] ) : ?>
-		<p><?php esc_html_e( 'There are no payments on this page.', 'sports-player-platform' ); ?></p>
+		<div class="spp-dashboard-empty spp-dashboard-empty--compact">
+			<span aria-hidden="true">$</span>
+			<h3><?php esc_html_e( 'No payments yet', 'sports-player-platform' ); ?></h3>
+			<p><?php esc_html_e( 'Completed membership payments will appear here.', 'sports-player-platform' ); ?></p>
+		</div>
 	<?php else : ?>
 		<div class="spp-table-scroll" role="region" aria-label="<?php esc_attr_e( 'Payment history', 'sports-player-platform' ); ?>" tabindex="0">
 			<table class="spp-table">

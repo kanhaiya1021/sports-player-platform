@@ -15,13 +15,17 @@ $spp_open_thread = $view['thread'];
 $spp_open_id     = $spp_open_thread['conversation_id'] ?? 0;
 $spp_ajax_url    = admin_url( 'admin-ajax.php' );
 ?>
-<div class="spp-dashboard-wrap">
+<div class="spp-dashboard-wrap spp-dashboard-messages">
 	<?php require SPP_PLUGIN_DIR . 'templates/dashboard/nav.php'; ?>
 
 	<div class="spp-messages-header">
-		<h2><?php esc_html_e( 'Messages', 'sports-player-platform' ); ?></h2>
+		<div>
+			<p class="spp-page-eyebrow"><?php esc_html_e( 'FAAST conversations', 'sports-player-platform' ); ?></p>
+			<h2><?php esc_html_e( 'Messages', 'sports-player-platform' ); ?></h2>
+			<p><?php esc_html_e( 'Connect with athletes, families, and coaches while keeping every recruiting conversation in one organized inbox.', 'sports-player-platform' ); ?></p>
+		</div>
 		<details class="spp-message-preferences">
-			<summary><?php esc_html_e( 'Email notifications', 'sports-player-platform' ); ?></summary>
+			<summary><span aria-hidden="true">✉</span><?php esc_html_e( 'Email notifications', 'sports-player-platform' ); ?></summary>
 			<form action="<?php echo esc_url( $spp_ajax_url ); ?>" method="post" data-spp-email-preference>
 				<input type="hidden" name="action" value="spp_message_preferences">
 				<input type="hidden" name="nonce" value="<?php echo esc_attr( wp_create_nonce( 'spp_messaging_nonce' ) ); ?>">
@@ -47,7 +51,11 @@ $spp_ajax_url    = admin_url( 'admin-ajax.php' );
 			<h3><?php esc_html_e( 'Conversations', 'sports-player-platform' ); ?></h3>
 			<div data-spp-conversations>
 				<?php if ( ! $view['conversations'] ) : ?>
-					<p><?php esc_html_e( 'No conversations yet.', 'sports-player-platform' ); ?></p>
+					<div class="spp-conversation-empty">
+						<span aria-hidden="true">01</span>
+						<p><?php esc_html_e( 'No conversations yet.', 'sports-player-platform' ); ?></p>
+						<small><?php esc_html_e( 'New recruiting conversations will appear here.', 'sports-player-platform' ); ?></small>
+					</div>
 				<?php endif; ?>
 				<?php foreach ( $view['conversations'] as $spp_conversation ) : ?>
 					<?php $spp_selected = $spp_open_id === $spp_conversation['id']; ?>
@@ -103,7 +111,11 @@ $spp_ajax_url    = admin_url( 'admin-ajax.php' );
 					<p><?php esc_html_e( 'This conversation is available as read-only history.', 'sports-player-platform' ); ?></p>
 				<?php endif; ?>
 			<?php else : ?>
-				<p><?php echo esc_html( '' !== $view['thread_error'] ? $view['thread_error'] : __( 'Choose a conversation to see its messages.', 'sports-player-platform' ) ); ?></p>
+				<div class="spp-thread-empty">
+					<span aria-hidden="true">✉</span>
+					<h3><?php esc_html_e( 'Choose a conversation', 'sports-player-platform' ); ?></h3>
+					<p><?php echo esc_html( '' !== $view['thread_error'] ? $view['thread_error'] : __( 'Select a conversation from the inbox to read messages and reply.', 'sports-player-platform' ) ); ?></p>
+				</div>
 			<?php endif; ?>
 			<p data-spp-thread-feedback role="status" hidden></p>
 		</section>

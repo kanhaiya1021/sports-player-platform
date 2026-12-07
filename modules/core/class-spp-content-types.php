@@ -77,19 +77,31 @@ final class SPP_Content_Types {
 		register_post_status(
 			'spp_pending',
 			array(
-				'label'       => __( 'Pending Review', 'sports-player-platform' ),
-				'public'      => false,
-				'internal'    => true,
+				'label'                     => __( 'Pending Review', 'sports-player-platform' ),
+				'public'                    => false,
+				'internal'                  => false,
+				'protected'                 => true,
+				'private'                   => true,
+				'exclude_from_search'       => true,
+				'show_in_admin_all_list'    => true,
+				'show_in_admin_status_list' => true,
 				/* translators: %s: number of players pending review. */
-				'label_count' => _n_noop( 'Pending Review <span class="count">(%s)</span>', 'Pending Review <span class="count">(%s)</span>', 'sports-player-platform' ),
+				'label_count'               => _n_noop( 'Pending Review <span class="count">(%s)</span>', 'Pending Review <span class="count">(%s)</span>', 'sports-player-platform' ),
 			)
 		);
 		register_post_status(
 			'rejected',
 			array(
-				'label'    => __( 'Rejected', 'sports-player-platform' ),
-				'public'   => false,
-				'internal' => true,
+				'label'                     => __( 'Rejected', 'sports-player-platform' ),
+				'public'                    => false,
+				'internal'                  => false,
+				'protected'                 => true,
+				'private'                   => true,
+				'exclude_from_search'       => true,
+				'show_in_admin_all_list'    => true,
+				'show_in_admin_status_list' => true,
+				/* translators: %s: number of rejected players. */
+				'label_count'               => _n_noop( 'Rejected <span class="count">(%s)</span>', 'Rejected <span class="count">(%s)</span>', 'sports-player-platform' ),
 			)
 		);
 	}

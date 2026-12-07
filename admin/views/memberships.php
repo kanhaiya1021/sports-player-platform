@@ -9,8 +9,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 ?>
-<div class="wrap">
-    <h1><?php esc_html_e('Memberships Management', 'sports-player-platform'); ?></h1>
+<div class="wrap spp-admin-screen">
+    <h1><?php esc_html_e('Plans & Memberships', 'sports-player-platform'); ?></h1>
 
     <?php if (!empty($notice)): ?>
         <div class="notice notice-<?php echo esc_attr($notice_type ?? 'success'); ?> is-dismissible">
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
         </div>
     <?php endif; ?>
 
-    <form method="get" style="margin: 15px 0; display: flex; gap: 8px; align-items: center;">
+    <form method="get" class="spp-admin-toolbar">
         <input type="hidden" name="page" value="spp-memberships">
         <input type="search" name="s" value="<?php echo esc_attr($search); ?>" placeholder="<?php esc_attr_e('Search user or email...', 'sports-player-platform'); ?>">
         <select name="plan">
@@ -37,7 +37,7 @@ if (!defined('ABSPATH')) {
         <button type="submit" class="button"><?php esc_html_e('Filter', 'sports-player-platform'); ?></button>
     </form>
 
-    <table class="widefat striped">
+    <table class="widefat striped spp-admin-table">
         <thead>
             <tr>
                 <th><?php esc_html_e('User', 'sports-player-platform'); ?></th>
@@ -53,9 +53,11 @@ if (!defined('ABSPATH')) {
             <?php if (!empty($memberships)): ?>
                 <?php foreach ($memberships as $row): ?>
                     <?php
-                    $current_row = spp_get_user_membership((int) $row['user_id']);
-                    $is_current = $current_row && $row['id'] === $current_row['id'];
-                    $provider_managed = (bool) SPP_Membership::provider_reference($row);
+                    $is_current = (int) $row['current_id'] === (int) $row['id'];
+                    $provider_managed = $is_current && (bool) SPP_Membership::provider_reference($row);
+                    $status = $row['effective_status'];
+                    // A subscription can still bill after the local access period expires.
+                    $cancellation_status = $provider_managed ? $row['status'] : $status;
                     ?>
                     <tr>
                         <td>
@@ -64,8 +66,8 @@ if (!defined('ABSPATH')) {
                         </td>
                         <td><?php echo esc_html(ucfirst($row['type'])); ?></td>
                         <td>
-                            <span class="spp-status spp-status-<?php echo esc_attr($row['status']); ?>">
-                                <?php echo esc_html(ucfirst($row['status'])); ?>
+                            <span class="spp-status spp-status-<?php echo esc_attr($status); ?>">
+                                <?php echo esc_html(ucfirst($status)); ?>
                             </span>
                         </td>
                         <td><?php echo $row['started_at'] ? esc_html(date_i18n('Y-m-d', strtotime($row['started_at']))) : '—'; ?></td>
@@ -76,7 +78,7 @@ if (!defined('ABSPATH')) {
                                 <?php esc_html_e('Previous membership', 'sports-player-platform'); ?>
                             <?php else: ?>
                             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                                <?php wp_nonce_field('spp_admin_membership_action'); ?>
+                                <input type="hidden" name="_wpnonce" value="<?php echo esc_attr(wp_create_nonce('spp_admin_membership_action')); ?>">
                                 <input type="hidden" name="action" value="spp_admin_update_membership">
                                 <input type="hidden" name="membership_id" value="<?php echo absint($row['id']); ?>">
                                 <input type="hidden" name="user_id" value="<?php echo absint($row['user_id']); ?>">
@@ -96,9 +98,9 @@ if (!defined('ABSPATH')) {
                                     </button>
                                 <?php endif; ?>
                                 <?php endif; ?>
-                                <?php if ($row['type'] !== 'free' && in_array($row['status'], ['active', 'paused'], true)): ?>
+                                <?php if ($row['type'] !== 'free' && in_array($cancellation_status, ['active', 'paused'], true)): ?>
                                     <button type="submit" name="sub_action" value="cancel" class="button button-small" onclick="return confirm('<?php echo esc_js(__('Cancel this membership?', 'sports-player-platform')); ?>');">
-                                        <?php esc_html_e('Cancel', 'sports-player-platform'); ?>
+                                        <?php echo $provider_managed ? esc_html__('Cancel subscription', 'sports-player-platform') : esc_html__('Cancel', 'sports-player-platform'); ?>
                                     </button>
                                 <?php endif; ?>
                                 <?php if ($provider_managed && $row['status'] === 'cancelled'): ?>
@@ -115,5 +117,13 @@ if (!defined('ABSPATH')) {
                 </tr>
             <?php endif; ?>
         </tbody>
+
+        <?php if ($pagination): ?>
+            <tfoot>
+                <tr>
+                    <td colspan="7"><nav aria-label="<?php esc_attr_e('Membership pages', 'sports-player-platform'); ?>"><?php echo wp_kses_post($pagination); ?></nav></td>
+                </tr>
+            </tfoot>
+        <?php endif; ?>
     </table>
 </div>

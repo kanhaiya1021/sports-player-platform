@@ -77,11 +77,13 @@ final class SPP_Dashboard {
 	 */
 	public function render_dashboard(): string {
 		if ( ! self::can_access() ) {
-			return self::access_notice();
+			return self::restricted_notice( 'overview' );
 		}
 
 		$user    = wp_get_current_user();
+		SPP_Auth::get_instance()->ensure_registered_profile( $user->ID );
 		$post    = current_user_can( 'edit_own_profile' ) ? SPP_Player_Profile::account_profile( $user->ID ) : null;
+		$coach_profile = class_exists( 'SPP_Coach_Directory' ) ? SPP_Coach_Directory::account_profile( $user->ID ) : null;
 		$profile = $post ? SPP_Dashboard_Profile::data( $user->ID, $post ) : array();
 		$avatar  = $post ? get_avatar_url( $user->ID, array( 'size' => 80 ) ) : spp_get_avatar_url( $user->ID, 80 );
 		return self::template(
@@ -92,6 +94,8 @@ final class SPP_Dashboard {
 				'stats'      => $this->stats( $user->ID, $post, $profile['completion'] ?? 0 ),
 				'avatar_url' => ! empty( $profile['photo_url'] ) ? $profile['photo_url'] : $avatar,
 				'active_tab' => 'overview',
+				'coach_profile_url' => $coach_profile ? get_permalink( $coach_profile ) : '',
+				'guardian_links'    => 'spp_parent' === spp_get_current_user_role() ? SPP_Guardian::parent_links( $user->ID ) : array(),
 			)
 		);
 	}
@@ -103,13 +107,17 @@ final class SPP_Dashboard {
 	 */
 	public function render_edit_profile(): string {
 		if ( ! self::can_access( 'edit_own_profile' ) ) {
-			return self::access_notice();
+			return self::restricted_notice(
+				'edit-profile',
+				__( 'Profile editing is not available for this account', 'sports-player-platform' ),
+				__( 'Your account role does not include player profile editing. Return to your dashboard to use the tools available to you.', 'sports-player-platform' )
+			);
 		}
 
 		$user_id = get_current_user_id();
 		$post    = SPP_Player_Profile::account_profile( $user_id );
 		if ( $post && ! current_user_can( 'edit_own_profile', $post->ID ) ) {
-			return self::access_notice();
+			return self::restricted_notice( 'edit-profile' );
 		}
 		return self::template(
 			'edit-profile',
@@ -126,7 +134,7 @@ final class SPP_Dashboard {
 	 * @return string
 	 */
 	public function render_membership(): string {
-		return self::can_access() ? self::template( 'membership', SPP_Dashboard_Billing::view( get_current_user_id() ) ) : self::access_notice();
+		return self::can_access() ? self::template( 'membership', SPP_Dashboard_Billing::view( get_current_user_id() ) ) : self::restricted_notice( 'membership' );
 	}
 
 	/**
@@ -136,7 +144,11 @@ final class SPP_Dashboard {
 	 */
 	public function render_shortlist(): string {
 		if ( ! self::can_access( 'view_saved_players' ) && ! self::can_access( 'manage_options' ) ) {
-			return self::access_notice();
+			return self::restricted_notice(
+				'shortlist',
+				__( 'Shortlists are for coaches and parents', 'sports-player-platform' ),
+				__( 'Player accounts can manage their profile, membership, and messages. Shortlist tools are available to Coach and Parent/Guardian accounts.', 'sports-player-platform' )
+			);
 		}
 
 		return self::template(
@@ -235,6 +247,7 @@ final class SPP_Dashboard {
 
 		return array(
 			__( 'Profile views this month', 'sports-player-platform' ) => $views,
+			__( 'Coaches who viewed your profile this month', 'sports-player-platform' ) => $post ? SPP_Recruiting::get_instance()->get_coach_views_count( $post->ID ) : 0,
 			__( 'Messages received', 'sports-player-platform' )        => $received,
 			__( 'Profile completion', 'sports-player-platform' )       => $completion . '%',
 		);
@@ -296,8 +309,15 @@ final class SPP_Dashboard {
 	 *
 	 * @return string
 	 */
-	private static function access_notice(): string {
-		return '<p>' . esc_html__( 'Your account cannot access this dashboard section.', 'sports-player-platform' ) . '</p>';
+	public static function restricted_notice( string $active_tab = 'overview', string $title = '', string $message = '' ): string {
+		return self::template(
+			'restricted',
+			array(
+				'active_tab' => $active_tab,
+				'title'      => $title ?: __( 'This section is not available for your account', 'sports-player-platform' ),
+				'message'    => $message ?: __( 'Your account cannot access this dashboard section. Return to your dashboard to continue with the tools available to your role.', 'sports-player-platform' ),
+			)
+		);
 	}
 
 	/**
@@ -307,7 +327,14 @@ final class SPP_Dashboard {
 		if ( wp_script_is( 'spp-dashboard', 'enqueued' ) ) {
 			return;
 		}
-		wp_enqueue_style( 'spp-dashboard', SPP_PLUGIN_URL . 'assets/css/dashboard.css', array(), (string) filemtime( SPP_PLUGIN_DIR . 'assets/css/dashboard.css' ) );
+		$dependencies = array();
+		if ( function_exists( 'amelia_render_home_block' ) ) {
+			wp_enqueue_style( 'amelia-home', get_theme_file_uri( 'assets/css/main.css' ), array(), (string) filemtime( get_theme_file_path( 'assets/css/main.css' ) ) );
+			wp_enqueue_style( 'amelia-responsive', get_theme_file_uri( 'assets/css/responsive.css' ), array( 'amelia-home' ), (string) wp_get_theme()->get( 'Version' ) );
+			wp_enqueue_script( 'amelia-home', get_theme_file_uri( 'assets/js/main.js' ), array(), (string) filemtime( get_theme_file_path( 'assets/js/main.js' ) ), array( 'strategy' => 'defer', 'in_footer' => true ) );
+			$dependencies[] = 'amelia-responsive';
+		}
+		wp_enqueue_style( 'spp-dashboard', SPP_PLUGIN_URL . 'assets/css/dashboard.css', $dependencies, (string) filemtime( SPP_PLUGIN_DIR . 'assets/css/dashboard.css' ) );
 		wp_enqueue_script( 'spp-dashboard', SPP_PLUGIN_URL . 'assets/js/dashboard.js', array(), (string) filemtime( SPP_PLUGIN_DIR . 'assets/js/dashboard.js' ), true );
 		wp_localize_script(
 			'spp-dashboard',

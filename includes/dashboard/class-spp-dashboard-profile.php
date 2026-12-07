@@ -226,6 +226,36 @@ final class SPP_Dashboard_Profile {
 			return self::response( $user_id, $post, __( 'Your profile is already up to date.', 'sports-player-platform' ) );
 		}
 
+		if ( $post && 'publish' === $post->post_status ) {
+			$previous_request = get_post_meta( $post->ID, '_spp_pending_profile_changes', true );
+			if ( is_array( $previous_request ) ) {
+				foreach ( (array) ( $previous_request['uploads'] ?? array() ) as $attachment_id ) {
+					wp_delete_attachment( (int) $attachment_id, true );
+				}
+			}
+			foreach ( $uploads as $attachment_ids ) {
+				foreach ( $attachment_ids as $attachment_id ) {
+					if ( ! wp_update_post( array( 'ID' => $attachment_id, 'post_parent' => $post->ID ), true )
+						|| wp_get_post_parent_id( $attachment_id ) !== $post->ID ) {
+						SPP_Dashboard_Media::discard( $uploads );
+						return new WP_Error( 'spp_profile_save_failed', __( 'WordPress could not stage the profile media. Try again.', 'sports-player-platform' ), 500 );
+					}
+				}
+			}
+			$staged = array(
+				'title'        => $name,
+				'content'      => $bio,
+				'fields'       => $fields,
+				'photo_id'     => $photo_id,
+				'remove_photo' => $remove_photo,
+				'uploads'      => array_merge( ...array_values( $uploads ) ),
+				'created_at'   => current_time( 'mysql' ),
+			);
+			update_post_meta( $post->ID, '_spp_pending_profile_changes', $staged );
+			update_post_meta( $post->ID, '_spp_review_requested', (string) time() );
+			return self::response( $user_id, $post, __( 'Profile changes saved for moderation. Your currently approved profile remains public until review is complete.', 'sports-player-platform' ) );
+		}
+
 		$changes = array(
 			'post_title'   => $name,
 			'post_content' => $bio,

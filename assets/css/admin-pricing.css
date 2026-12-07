@@ -1,0 +1,208 @@
+.spp-pricing-admin-page {
+	--spp-surface: #fff;
+	--spp-border: #dcdcde;
+	--spp-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+	--spp-text-muted: #50575e;
+}
+
+.spp-pricing-admin-hero {
+	margin-bottom: 16px;
+}
+
+.spp-pricing-admin-page .spp-pricing-admin-intro {
+	max-width: 920px;
+	margin-top: 6px;
+	margin-bottom: 14px;
+}
+
+.spp-pricing-admin-kpis {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 220px));
+	gap: 10px;
+}
+
+.spp-pricing-admin-kpi {
+	background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+	border: 1px solid var(--spp-border);
+	border-radius: 10px;
+	padding: 10px 12px;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.spp-pricing-admin-kpi__label {
+	display: block;
+	font-size: 11px;
+	line-height: 1.4;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--spp-text-muted);
+	margin-bottom: 4px;
+}
+
+.spp-pricing-admin-kpi__value {
+	font-size: 15px;
+	line-height: 1.4;
+}
+
+.spp-pricing-admin-surface {
+	background: var(--spp-surface);
+	border: 1px solid var(--spp-border);
+	border-radius: 12px;
+	box-shadow: var(--spp-shadow);
+	overflow: hidden;
+}
+
+.spp-pricing-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0;
+	padding: 12px 14px;
+	border-bottom: 1px solid var(--spp-border);
+	background: #f8fafc;
+}
+
+.spp-pricing-tabs .nav-tab {
+	float: none;
+	margin: 0;
+	border: 1px solid #cbd5e1;
+	border-radius: 999px;
+	background: #fff;
+	padding: 5px 12px;
+	font-weight: 500;
+	line-height: 1.4;
+}
+
+.spp-pricing-tabs .nav-tab.nav-tab-active,
+.spp-pricing-tabs .nav-tab.nav-tab-active:focus,
+.spp-pricing-tabs .nav-tab.nav-tab-active:focus-visible {
+	border-color: #2271b1;
+	background: #2271b1;
+	color: #fff;
+	box-shadow: none;
+}
+
+.spp-pricing-admin-page tr.spp-pricing-settings-row.is-hidden {
+	display: none;
+}
+
+.spp-pricing-admin-form {
+	padding: 2px 16px 16px;
+}
+
+.spp-pricing-admin-page .form-table {
+	max-width: 1200px;
+	margin-top: 8px;
+}
+
+.spp-pricing-admin-page .form-table > tbody > tr > th {
+	width: 220px;
+	vertical-align: top;
+	padding-top: 14px;
+}
+
+.spp-pricing-admin-page .form-table > tbody > tr > td {
+	padding-top: 10px;
+	padding-bottom: 10px;
+}
+
+.spp-pricing-admin-page .form-table > tbody > tr.spp-pricing-settings-row {
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.spp-pricing-admin-page .form-table > tbody > tr.spp-pricing-settings-row:last-child {
+	border-bottom: 0;
+}
+
+.spp-pricing-featured-fieldset {
+	background: #f9fafb;
+	border: 1px solid #e5e7eb;
+	border-radius: 8px;
+	padding: 12px 14px;
+}
+
+.spp-pricing-featured-fieldset p {
+	margin: 0 0 8px;
+}
+
+.spp-pricing-featured-fieldset p:last-of-type {
+	margin-bottom: 4px;
+}
+
+.spp-pricing-plan-fields {
+	background: #fff;
+	border: 1px solid #e5e7eb;
+	border-radius: 10px;
+	padding: 16px;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+	display: grid;
+	grid-template-columns: repeat(2, minmax(240px, 1fr));
+	gap: 12px 18px;
+}
+
+.spp-pricing-plan-fields .spp-pricing-field {
+	margin: 0;
+}
+
+.spp-pricing-plan-fields .spp-pricing-field--full {
+	grid-column: 1 / -1;
+}
+
+.spp-pricing-plan-title {
+	grid-column: 1 / -1;
+	margin: 0 0 4px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid #e5e7eb;
+	font-size: 15px;
+	line-height: 1.4;
+}
+
+.spp-pricing-admin-page .form-table .spp-pricing-plan-fields .regular-text {
+	max-width: 420px;
+	width: 100%;
+}
+
+.spp-pricing-admin-page .form-table .spp-pricing-plan-fields .small-text {
+	width: 120px;
+}
+
+.spp-pricing-admin-page .form-table .spp-pricing-plan-fields textarea.large-text {
+	max-width: 720px;
+}
+
+.spp-pricing-admin-page .submit {
+	margin-top: 16px;
+	padding-top: 14px;
+	border-top: 1px solid var(--spp-border);
+}
+
+@media (max-width: 1024px) {
+	.spp-pricing-admin-page .form-table > tbody > tr > th {
+		width: 180px;
+	}
+
+	.spp-pricing-plan-fields {
+		grid-template-columns: 1fr;
+	}
+
+	.spp-pricing-plan-fields .spp-pricing-field--full {
+		grid-column: auto;
+	}
+}
+
+@media (max-width: 782px) {
+	.spp-pricing-admin-form {
+		padding-left: 12px;
+		padding-right: 12px;
+	}
+
+	.spp-pricing-tabs {
+		padding: 10px 12px;
+	}
+
+	.spp-pricing-admin-page .form-table > tbody > tr > th,
+	.spp-pricing-admin-page .form-table > tbody > tr > td {
+		padding-left: 0;
+		padding-right: 0;
+	}
+}

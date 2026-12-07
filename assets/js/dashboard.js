@@ -2,6 +2,38 @@
 ( function () {
 	'use strict';
 
+	document.querySelectorAll( '.spp-dashboard-nav' ).forEach( ( nav ) => {
+		const toggle = nav.querySelector( '.spp-dashboard-nav-arrow' );
+		const list = nav.querySelector( '.spp-dashboard-nav-list' );
+		if ( ! toggle || ! list ) {
+			return;
+		}
+
+		const close = () => {
+			toggle.setAttribute( 'aria-expanded', 'false' );
+			toggle.setAttribute( 'aria-label', 'Open dashboard menu' );
+			nav.classList.remove( 'is-open' );
+		};
+
+		toggle.addEventListener( 'click', () => {
+			const open = toggle.getAttribute( 'aria-expanded' ) !== 'true';
+			toggle.setAttribute( 'aria-expanded', String( open ) );
+			toggle.setAttribute( 'aria-label', open ? 'Close dashboard menu' : 'Open dashboard menu' );
+			nav.classList.toggle( 'is-open', open );
+		} );
+
+		nav.addEventListener( 'keydown', ( event ) => {
+			if ( event.key === 'Escape' ) {
+				close();
+				toggle.focus();
+			}
+		} );
+
+		list.querySelectorAll( 'a[href]' ).forEach( ( link ) => {
+			link.addEventListener( 'click', close );
+		} );
+	} );
+
 	const config = window.sppDashboard;
 	if ( ! config ) {
 		return;
@@ -127,6 +159,9 @@
 			const button = event.submitter || form.querySelector( '[type="submit"]' );
 			const label = button.textContent;
 			const body = new FormData( form );
+			if ( button.name ) {
+				body.set( button.name, button.value );
+			}
 			form.setAttribute( 'aria-busy', 'true' );
 			button.disabled = true;
 			button.textContent = config.i18n.saving;

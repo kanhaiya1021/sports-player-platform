@@ -39,6 +39,21 @@
 	margin: 0;
 }
 
+.spp-pricing-description {
+	margin: 0 0 16px;
+	color: #52606d;
+}
+
+.spp-pricing-features {
+	margin: 0 0 20px;
+	padding-left: 18px;
+	color: #52606d;
+}
+
+.spp-pricing-features li + li {
+	margin-top: 6px;
+}
+
 .spp-pricing-badge {
 	margin: 0 0 12px;
 	padding: 4px 10px;

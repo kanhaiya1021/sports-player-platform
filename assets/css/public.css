@@ -11,6 +11,60 @@
     --spp-muted: #6b7280;
 }
 
+:where(
+    .spp-public-wrap,
+    .spp-archive-wrap,
+    .spp-player-page,
+    .spp-team-page,
+    .spp-team-site,
+    .spp-coaches-page,
+    .spp-coach-single,
+    .spp-contact-page,
+    .spp-event-single,
+    .spp-tournaments-page
+) :is(
+    button,
+    input[type="submit"],
+    input[type="button"],
+    input[type="reset"],
+    .button,
+    .spp-btn,
+    .spp-pricing-button,
+    .spp-event-button,
+    .amelia-button
+) {
+    transition-property: background-color, color, border-color, box-shadow, transform, opacity;
+    transition-duration: 220ms;
+    transition-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :where(
+        .spp-public-wrap,
+        .spp-archive-wrap,
+        .spp-player-page,
+        .spp-team-page,
+        .spp-team-site,
+        .spp-coaches-page,
+        .spp-coach-single,
+        .spp-contact-page,
+        .spp-event-single,
+        .spp-tournaments-page
+    ) :is(
+        button,
+        input[type="submit"],
+        input[type="button"],
+        input[type="reset"],
+        .button,
+        .spp-btn,
+        .spp-pricing-button,
+        .spp-event-button,
+        .amelia-button
+    ) {
+        transition-duration: 0s;
+    }
+}
+
 .spp-players-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -137,6 +191,13 @@
     text-align: center;
 }
 
+.spp-rank-movement {
+    display: inline-block;
+    margin-inline-start: 0.35em;
+    font-size: 0.85em;
+    white-space: nowrap;
+}
+
 .spp-rank-player-cell {
     font-weight: 500;
 }
@@ -183,6 +244,372 @@
         width: 28px;
         height: 28px;
         line-height: 28px;
+    }
+}
+
+/* Professional rankings inner page */
+.spp-rankings-site {
+    min-height: 100vh;
+    background: #f6f7f9;
+}
+.spp-rankings-page {
+    color: #1f2533;
+}
+.spp-rankings-hero {
+    padding: 150px 24px 64px;
+    background:
+        linear-gradient(120deg, rgba(24, 28, 39, 0.94), rgba(24, 28, 39, 0.74)),
+        #181c27;
+    color: #fff;
+}
+.spp-rankings-hero-inner,
+.spp-rankings-container {
+    width: min(1180px, calc(100% - 40px));
+    margin-inline: auto;
+}
+.spp-rankings-hero h1 {
+    margin: 6px 0 10px;
+    font-family: var(--amelia-heading-font, Georgia, serif);
+    font-size: clamp(42px, 7vw, 72px);
+    line-height: 0.95;
+    color: #fff;
+    text-transform: uppercase;
+}
+.spp-rankings-hero p:last-child {
+    max-width: 620px;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.86);
+}
+.spp-rankings-eyebrow {
+    margin: 0;
+    color: #d91e32;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+.spp-rankings-content {
+    padding: 52px 0 84px;
+}
+.spp-rankings-display {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+.spp-rankings-toolbar {
+    display: grid;
+    grid-template-columns: minmax(230px, 1.5fr) repeat(4, minmax(145px, 1fr)) auto;
+    align-items: end;
+    gap: 18px;
+    margin-bottom: 30px;
+    border: 1px solid #e7e8ec;
+    border-radius: 16px;
+    padding: 20px;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(17, 23, 34, 0.04);
+}
+.spp-rankings-toolbar-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.spp-rankings-toolbar-field label {
+    color: #566071;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.25;
+    text-transform: uppercase;
+}
+.spp-rankings-toolbar input,
+.spp-rankings-toolbar select {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 12px;
+    border: 1px solid #dfe1e6;
+    border-radius: 10px;
+    background: #fff;
+    color: #1f2533;
+    font-size: 15px;
+    font-weight: 600;
+}
+.spp-rankings-toolbar input::placeholder {
+    color: #8d95a5;
+    opacity: 1;
+}
+.spp-rankings-apply {
+    min-height: 46px;
+    border: 0;
+    border-radius: 10px;
+    padding-inline: 18px;
+    background: #d91e32;
+    color: #fff;
+    font-weight: 800;
+    cursor: pointer;
+}
+.spp-rankings-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.spp-rankings-clear,
+.spp-rankings-clear-empty {
+    min-height: 46px;
+    border: 1px solid #dfe1e6;
+    border-radius: 10px;
+    padding-inline: 14px;
+    background: #fff;
+    color: #222b3a;
+    font-weight: 800;
+    cursor: pointer;
+}
+.spp-rankings-clear-empty {
+    margin-top: 14px;
+}
+.spp-rankings-loading {
+    margin: -10px 0 20px;
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: #fff4f5;
+    color: #a40f20;
+    font-size: 13px;
+    font-weight: 800;
+}
+#spp-rankings-results[aria-busy="true"] .spp-rankings-table-wrap {
+    opacity: 0.58;
+}
+.spp-rankings-results {
+    min-height: 180px;
+}
+.spp-rankings-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 20px;
+    margin: 34px 0 20px;
+}
+.spp-rankings-heading h2 {
+    margin: 4px 0 0;
+    font-family: var(--amelia-heading-font, Georgia, serif);
+    font-size: clamp(28px, 4vw, 42px);
+    line-height: 1.02;
+    color: #1b2232;
+    text-transform: uppercase;
+}
+.spp-rankings-count {
+    border-radius: 999px;
+    padding: 8px 12px;
+    background: #eceef2;
+    color: #555b68;
+    font-size: 13px;
+    font-weight: 800;
+}
+.spp-rankings-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #e7e8ec;
+    border-radius: 16px;
+    background: #fff;
+}
+.spp-rankings-table {
+    max-width: none;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+.spp-rankings-table th {
+    padding: 17px 16px;
+    background: #111722;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+.spp-rankings-table td {
+    height: 70px;
+    padding: 16px;
+    border-bottom: 1px solid #eceef2;
+    color: #2a3244;
+    line-height: 1.35;
+}
+.spp-rankings-table tr:hover {
+    background: #fafafa;
+}
+.spp-rankings-table .spp-rank-badge {
+    width: 38px;
+    height: 38px;
+    line-height: 38px;
+    background: #d91e32;
+}
+.spp-rankings-table .spp-player-link {
+    color: #1b2232;
+    font-weight: 800;
+}
+.spp-rankings-empty {
+    border: 1px solid #e7e8ec;
+    border-radius: 16px;
+    padding: 48px 20px;
+    background: #fff;
+    text-align: center;
+}
+.spp-rankings-empty h2,
+.spp-rankings-empty h3 {
+    margin: 0 0 8px;
+    color: #1f2533;
+}
+.spp-rankings-empty p {
+    margin: 0;
+    color: #5f6675;
+}
+.spp-rankings-empty a {
+    display: inline-flex;
+    margin-top: 12px;
+    color: #d91e32;
+    font-weight: 800;
+}
+.spp-rankings-pagination-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 22px;
+}
+.spp-rankings-pagination-meta {
+    margin: 0;
+    color: #5f6675;
+    font-size: 14px;
+    font-weight: 600;
+}
+.spp-rankings-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 0;
+}
+.spp-rankings-page-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 42px;
+    height: 42px;
+    border: 1px solid #dfe1e6;
+    border-radius: 10px;
+    background: #fff;
+    color: #222b3a;
+    padding: 0 10px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.spp-rankings-page-button.is-nav {
+    padding-inline: 12px;
+}
+.spp-rankings-page-button[aria-current="page"] {
+    border-color: #d91e32;
+    background: #d91e32;
+    color: #fff;
+}
+.spp-rankings-page-button:disabled,
+.spp-rankings-page-button[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.spp-rankings-pagination-ellipsis {
+    color: #788093;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+@media (max-width: 900px) {
+    .spp-rankings-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .spp-rankings-search-field {
+        grid-column: 1 / -1;
+    }
+    .spp-rankings-actions {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+    .spp-rankings-actions button {
+        flex: 1 1 0;
+    }
+}
+@media (max-width: 620px) {
+    .spp-rankings-hero {
+        padding: 112px 20px 38px;
+    }
+    .spp-rankings-hero-inner,
+    .spp-rankings-container {
+        width: min(100% - 28px, 1180px);
+    }
+    .spp-rankings-content {
+        padding: 20px 0 48px;
+    }
+    .spp-rankings-toolbar {
+        grid-template-columns: 1fr;
+        gap: 14px;
+        padding: 16px;
+    }
+    .spp-rankings-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .spp-rankings-pagination-wrap {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .spp-rankings-pagination {
+        width: 100%;
+        justify-content: flex-start;
+        overflow-x: auto;
+        padding-bottom: 2px;
+    }
+    .spp-rankings-page-button.is-nav {
+        min-width: 72px;
+    }
+    .spp-rankings-table-wrap {
+        overflow: visible;
+        border: 0;
+        background: transparent;
+    }
+    .spp-rankings-table,
+    .spp-rankings-table tbody,
+    .spp-rankings-table tr,
+    .spp-rankings-table td {
+        display: block;
+        width: 100%;
+    }
+    .spp-rankings-table thead {
+        display: none;
+    }
+    .spp-rankings-table tr {
+        margin-bottom: 14px;
+        border: 1px solid #e7e8ec;
+        border-radius: 14px;
+        background: #fff;
+        padding: 12px 14px;
+    }
+    .spp-rankings-table td {
+        min-height: 44px;
+        height: auto;
+        border: 0;
+        border-bottom: 1px solid #f0f1f3;
+        text-align: right;
+        padding: 12px 0;
+        color: #2a3244;
+    }
+    .spp-rankings-table td::before {
+        float: left;
+        content: attr(data-label);
+        color: #777d89;
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+    }
+    .spp-rankings-table td:last-child {
+        border-bottom: 0;
     }
 }
 

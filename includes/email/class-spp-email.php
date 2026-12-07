@@ -162,7 +162,7 @@ if (!class_exists('SPP_Email')) {
             if (!$post || $post->post_type !== 'player') {
                 return;
             }
-            $user = get_userdata((int) $post->post_author);
+            $user = get_userdata(SPP_Player_Profile::owner_id($post));
             if (!$user || !is_email($user->user_email)) {
                 return;
             }
@@ -182,7 +182,7 @@ if (!class_exists('SPP_Email')) {
             if (!$post || $post->post_type !== 'player') {
                 return;
             }
-            $user = get_userdata((int) $post->post_author);
+            $user = get_userdata(SPP_Player_Profile::owner_id($post));
             if (!$user || !is_email($user->user_email)) {
                 return;
             }

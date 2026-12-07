@@ -318,6 +318,23 @@ final class SPP_Message_Store {
 		);
 	}
 
+	public static function conversation_count( int $user_id ): int {
+		global $wpdb;
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(DISTINCT c.id) FROM %i c LEFT JOIN %i t ON t.legacy_conversation_id=c.id
+				WHERE c.is_archived=0 AND ((t.thread_id IS NOT NULL AND (t.user1_id=%d OR t.user2_id=%d))
+				OR (t.thread_id IS NULL AND (c.sender_id=%d OR FIND_IN_SET(%d,c.participant_ids))))',
+				$wpdb->prefix . 'spp_conversations',
+				$wpdb->prefix . 'spp_message_threads',
+				$user_id,
+				$user_id,
+				$user_id,
+				$user_id
+			)
+		);
+	}
+
 	/**
 	 * Calculate the current month's usage, preserving previously counted sends.
 	 *
@@ -361,11 +378,14 @@ final class SPP_Message_Store {
 		global $wpdb;
 		$membership = spp_get_user_membership( $sender );
 		$role       = SPP_Messaging::role( $sender );
-		if ( ! SPP_Messaging::paid( $sender, $membership ) ) {
+		$paid_sender = SPP_Messaging::paid( $sender, $membership );
+		$coach_reply = (bool) $conversation && in_array( $role, array( 'player', 'parent' ), true );
+		$relationship_write = self::relationship_allowed( $sender, $recipient );
+		if ( ! $paid_sender && ! $coach_reply && ! $relationship_write ) {
 			return self::error( 'spp_message_membership', __( 'An active paid Coach or Player account is required to send messages.', 'sports-player-platform' ), 403 );
 		}
-		if ( ! $conversation && 'coach' !== $role ) {
-			return self::error( 'spp_message_reply_only', __( 'Players can reply to a conversation started by a coach.', 'sports-player-platform' ), 403 );
+		if ( ! $conversation && ! in_array( $role, array( 'coach', 'parent', 'player' ), true ) ) {
+			return self::error( 'spp_message_reply_only', __( 'Choose an eligible contact to start a conversation.', 'sports-player-platform' ), 403 );
 		}
 
 		$messages = $wpdb->prefix . 'spp_messages';
@@ -395,7 +415,7 @@ final class SPP_Message_Store {
 		if ( null === $usage ) {
 			return self::storage_error();
 		}
-		if ( 'monthly' === $membership['type'] && $usage >= SPP_Messaging::MONTHLY_PLAN_LIMIT ) {
+		if ( $paid_sender && 'monthly' === $membership['type'] && $usage >= SPP_Messaging::MONTHLY_PLAN_LIMIT ) {
 			return self::error( 'spp_message_quota', __( 'You have sent 50 messages this month. Your allowance resets next month.', 'sports-player-platform' ), 429 );
 		}
 
@@ -437,7 +457,7 @@ final class SPP_Message_Store {
 		}
 		if ( false === $wpdb->query( $wpdb->prepare( 'UPDATE %i SET last_message_at = CURRENT_TIMESTAMP WHERE thread_id = %d', $wpdb->prefix . 'spp_message_threads', $thread_id ) )
 			|| false === $wpdb->query( $wpdb->prepare( 'UPDATE %i SET updated_at = CURRENT_TIMESTAMP WHERE id = %d', $wpdb->prefix . 'spp_conversations', $conversation ) )
-			|| 1 !== $wpdb->update(
+			|| ( $paid_sender && 1 !== $wpdb->update(
 				$wpdb->prefix . 'spp_memberships',
 				array(
 					'messages_month'      => $month->format( 'Y-m' ),
@@ -449,7 +469,7 @@ final class SPP_Message_Store {
 				),
 				array( '%s', '%d' ),
 				array( '%d', '%d' )
-			)
+			) )
 			|| ! SPP_Message_Notifications::insert( $recipient, $sender, $conversation ) ) {
 			return self::storage_error();
 		}
@@ -472,8 +492,8 @@ final class SPP_Message_Store {
 	 */
 	private static function open_pair( int $coach, int $player, string $subject ): array|WP_Error {
 		global $wpdb;
-		if ( $coach === $player || 'player' !== SPP_Messaging::role( $player ) ) {
-			return self::error( 'spp_message_recipient', __( 'Choose a verified Player account.', 'sports-player-platform' ), 400 );
+		if ( $coach === $player || ! self::relationship_allowed( $coach, $player ) ) {
+			return self::error( 'spp_message_recipient', __( 'Choose a verified, relationship-eligible contact.', 'sports-player-platform' ), 400 );
 		}
 
 		$first         = min( $coach, $player );
@@ -543,10 +563,42 @@ final class SPP_Message_Store {
 	 * @return bool
 	 */
 	public static function pair_allowed( array $thread, int $sender, int $recipient ): bool {
-		$original = (int) $thread['sender_id'];
-		$other    = $original === $sender ? $recipient : $sender;
-		return in_array( $original, array( $sender, $recipient ), true )
-			&& 'coach' === SPP_Messaging::role( $original ) && 'player' === SPP_Messaging::role( $other );
+		return in_array( (int) $thread['sender_id'], array( $sender, $recipient ), true )
+			&& self::relationship_allowed( $sender, $recipient );
+	}
+
+	/**
+	 * Validate a direct relationship before showing recipients or creating a thread.
+	 */
+	public static function relationship_allowed( int $first, int $second ): bool {
+		if ( $first === $second ) {
+			return false;
+		}
+		$first_role  = SPP_Messaging::role( $first );
+		$second_role = SPP_Messaging::role( $second );
+		$roles       = array( $first_role, $second_role );
+		if ( in_array( 'coach', $roles, true ) && in_array( 'player', $roles, true ) ) {
+			$player_id = 'player' === $first_role ? $first : $second;
+			$profile = SPP_Player_Profile::account_profile( $player_id );
+			$coach_id = 'coach' === $first_role ? $first : $second;
+			$coach_profile = SPP_Coach_Directory::account_profile( $coach_id );
+			return $profile && SPP_Recruiting::can_add_player( $profile->ID )
+				&& $coach_profile && 'publish' === $coach_profile->post_status && '' === $coach_profile->post_password;
+		}
+		if ( in_array( 'parent', $roles, true ) && in_array( 'player', $roles, true ) ) {
+			$parent_id = 'parent' === $first_role ? $first : $second;
+			$player_user_id = 'player' === $first_role ? $first : $second;
+			$profile = SPP_Player_Profile::account_profile( $player_user_id );
+			return $profile && SPP_Guardian::approved( $parent_id, $profile->ID );
+		}
+		if ( in_array( 'parent', $roles, true ) && in_array( 'coach', $roles, true ) ) {
+			$parent_id = 'parent' === $first_role ? $first : $second;
+			$coach_id = 'coach' === $first_role ? $first : $second;
+			$coach_profile = SPP_Coach_Directory::account_profile( $coach_id );
+			return SPP_Guardian::parent_has_approved_player( $parent_id )
+				&& $coach_profile && 'publish' === $coach_profile->post_status && '' === $coach_profile->post_password;
+		}
+		return false;
 	}
 
 	/**

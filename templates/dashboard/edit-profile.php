@@ -39,6 +39,44 @@ $photo         = esc_url( $profile['photo_url'], array( 'http', 'https' ) );
 	</div>
 
 	<p><?php esc_html_e( 'A moderator reviews profile changes before your profile appears in the public directory.', 'sports-player-platform' ); ?></p>
+	<?php $guardian_requests = SPP_Player_Profile::account_profile( get_current_user_id() ) ? SPP_Guardian::player_requests( SPP_Player_Profile::account_profile( get_current_user_id() )->ID ) : array(); ?>
+	<?php if ( $guardian_requests ) : ?>
+		<section class="spp-guardian-requests spp-card" aria-labelledby="spp-guardian-title">
+			<div>
+				<p class="spp-page-eyebrow"><?php esc_html_e( 'Family access', 'sports-player-platform' ); ?></p>
+				<h3 id="spp-guardian-title"><?php esc_html_e( 'Parent / Guardian requests', 'sports-player-platform' ); ?></h3>
+			</div>
+			<?php foreach ( $guardian_requests as $request ) : ?>
+				<div class="spp-guardian-request">
+					<div>
+						<strong><?php echo esc_html( $request['display_name'] ); ?></strong>
+						<span><?php echo esc_html( $request['user_email'] ); ?> · <?php echo esc_html( ucfirst( $request['relationship'] ) ); ?></span>
+					</div>
+					<?php if ( 'pending' === $request['status'] ) : ?>
+						<form data-spp-action data-spp-reload method="post" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>">
+							<input type="hidden" name="action" value="spp_guardian_decision">
+							<input type="hidden" name="link_id" value="<?php echo esc_attr( $request['id'] ); ?>">
+							<input type="hidden" name="nonce" value="<?php echo esc_attr( wp_create_nonce( 'spp_guardian_decision' ) ); ?>">
+							<button class="spp-btn spp-btn-primary" type="submit" name="decision" value="approved"><?php esc_html_e( 'Approve', 'sports-player-platform' ); ?></button>
+							<button class="spp-btn spp-btn-secondary" type="submit" name="decision" value="revoked"><?php esc_html_e( 'Decline', 'sports-player-platform' ); ?></button>
+							<p class="spp-notice" data-spp-feedback role="status" tabindex="-1" hidden></p>
+						</form>
+					<?php else : ?>
+						<div>
+							<span class="spp-badge"><?php esc_html_e( 'Approved', 'sports-player-platform' ); ?></span>
+							<form data-spp-action data-spp-reload method="post" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>">
+								<input type="hidden" name="action" value="spp_guardian_decision">
+								<input type="hidden" name="link_id" value="<?php echo esc_attr( $request['id'] ); ?>">
+								<input type="hidden" name="nonce" value="<?php echo esc_attr( wp_create_nonce( 'spp_guardian_decision' ) ); ?>">
+								<button class="spp-btn spp-btn-secondary" type="submit" name="decision" value="revoked"><?php esc_html_e( 'Revoke', 'sports-player-platform' ); ?></button>
+								<p class="spp-notice" data-spp-feedback role="status" tabindex="-1" hidden></p>
+							</form>
+						</div>
+					<?php endif; ?>
+				</div>
+			<?php endforeach; ?>
+		</section>
+	<?php endif; ?>
 
 	<form class="spp-form" data-spp-profile data-spp-action method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>">
 		<input type="hidden" name="action" value="spp_save_player_profile">

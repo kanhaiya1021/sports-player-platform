@@ -58,10 +58,13 @@ final class SPP_Auth {
 		add_filter( 'determine_current_user', array( $this, 'require_verified_session' ), 99 );
 		add_action( 'wp_login_failed', array( SPP_Auth_Attempts::class, 'record_failure' ), 10, 2 );
 		add_action( 'wp_login', array( SPP_Auth_Attempts::class, 'clear_failures' ), 10, 2 );
+		add_action( 'user_register', array( $this, 'ensure_registered_profile' ) );
 		add_filter( 'login_redirect', array( $this, 'native_login_redirect' ), 10, 3 );
 
 		add_action( 'template_redirect', array( $this, 'handle_request' ), 5 );
 		add_action( 'template_redirect', array( $this, 'guard_protected_pages' ), 9 );
+		add_filter( 'template_include', array( $this, 'auth_page_template' ), 30 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_auth_assets' ) );
 		add_filter( 'pre_do_shortcode_tag', array( $this, 'guard_account_shortcodes' ), 10, 2 );
 		add_shortcode( 'spp_login_form', array( $this, 'render_login_form' ) );
 		add_shortcode( 'spp_register_form', array( $this, 'render_registration_form' ) );
@@ -89,6 +92,52 @@ final class SPP_Auth {
 	 */
 	public function register_user_roles(): void {
 		SPP_Auth_Roles::register();
+	}
+
+	/**
+	 * Create the directory record linked to a new Player or Coach account.
+	 */
+	public function ensure_registered_profile( int $user_id ): void {
+		$user = get_userdata( $user_id );
+		if ( ! $user instanceof WP_User ) {
+			return;
+		}
+
+		$title = trim( $user->display_name ) !== '' ? $user->display_name : $user->user_login;
+		if ( in_array( self::ROLE_PLAYER, $user->roles, true ) && post_type_exists( 'player' ) && ! SPP_Player_Profile::account_profile( $user_id ) ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_type'   => 'player',
+					'post_status' => 'draft',
+					'post_title'  => $title,
+					'post_author' => $user_id,
+				),
+				true
+			);
+			if ( ! is_wp_error( $post_id ) ) {
+				update_post_meta( $post_id, '_spp_linked_player_account', $user_id );
+			} else {
+				spp_log( 'Player profile provisioning failed after registration.', 'error', array( 'user_id' => $user_id, 'error' => $post_id->get_error_message() ) );
+			}
+			return;
+		}
+
+		if ( in_array( self::ROLE_COACH, $user->roles, true ) && class_exists( 'SPP_Coach_Directory' ) && post_type_exists( 'spp_coach_profile' ) && ! SPP_Coach_Directory::account_profile( $user_id ) ) {
+			$post_id = wp_insert_post(
+				array(
+					'post_type'   => 'spp_coach_profile',
+					'post_status' => 'draft',
+					'post_title'  => $title,
+					'post_author' => $user_id,
+				),
+				true
+			);
+			if ( ! is_wp_error( $post_id ) ) {
+				update_post_meta( $post_id, '_spp_linked_coach_account', $user_id );
+			} else {
+				spp_log( 'Coach profile provisioning failed after registration.', 'error', array( 'user_id' => $user_id, 'error' => $post_id->get_error_message() ) );
+			}
+		}
 	}
 
 	/**
@@ -142,7 +191,8 @@ final class SPP_Auth {
 	 * Handle credential links and forms before WordPress loads the theme.
 	 */
 	public function handle_request(): void {
-		$path    = is_page() ? get_page_uri( get_queried_object_id() ) : '';
+		$page_id = is_page() ? get_queried_object_id() : 0;
+		$path    = $page_id ? get_page_uri( $page_id ) : '';
 		$actions = array(
 			'login'         => 'login',
 			'resend'        => 'login',
@@ -170,12 +220,15 @@ final class SPP_Auth {
 		if ( 'verify-email' === $path ) {
 			add_filter( 'the_content', array( $this, 'render_verification_content' ) );
 		}
-		if ( 'reset-password' === $path && 'rp' === self::query( 'action' ) ) {
+		$reset_page = 'reset-password' === $path || ( $page_id && $page_id === (int) spp_configured_page( 'reset-password' )?->ID );
+		if ( $reset_page && 'rp' === self::query( 'action' ) ) {
 			$this->open_password_reset_link();
 		}
 
 		$action = sanitize_key( self::post( 'spp_auth_action' ) );
-		if ( ! isset( $actions[ $action ] ) || $path !== $actions[ $action ] ) {
+		$requested_path = $actions[ $action ] ?? '';
+		$mapped_request = $page_id && $page_id === (int) spp_configured_page( $requested_path )?->ID;
+		if ( '' === $requested_path || ( $path !== $requested_path && ! $mapped_request ) ) {
 			return;
 		}
 
@@ -263,12 +316,16 @@ final class SPP_Auth {
 		$role      = sanitize_key( self::post( 'role' ) );
 		$sport     = sanitize_text_field( self::post( 'sport' ) );
 		$public    = SPP_Auth_Roles::registration_roles();
+		$role_query = isset( $public[ $role ] ) ? array( 'spp_role' => $role ) : array();
+		if ( SPP_Auth_Roles::PARENT === $role ) {
+			$sport = '';
+		}
 
 		if ( '' === $name || '' === $username || ! is_email( $raw_email ) || ! is_email( $email ) || strlen( $name ) > 400 || strlen( $sport ) > 400 || ! isset( $public[ $role ] ) || ! get_role( $role ) ) {
-			$this->redirect( 'register', 'invalid_registration' );
+			$this->redirect( 'register', 'invalid_registration', $role_query );
 		}
 		if ( ! self::valid_password( $password ) ) {
-			$this->redirect( 'register', 'invalid_password' );
+			$this->redirect( 'register', 'invalid_password', $role_query );
 		}
 
 		$require_verification = SPP_Auth_Verification::is_required();
@@ -305,7 +362,7 @@ final class SPP_Auth {
 		);
 
 		if ( ! $saved ) {
-			$this->redirect( 'register', 'registration_failed' );
+			$this->redirect( 'register', 'registration_failed', $role_query );
 		}
 
 		if ( ! $require_verification ) {
@@ -433,7 +490,11 @@ final class SPP_Auth {
 	 * Redirect requests to protected dashboard pages.
 	 */
 	public function guard_protected_pages(): void {
-		$path = is_page() ? get_page_uri( get_queried_object_id() ) : '';
+		$page_id = is_page() ? get_queried_object_id() : 0;
+		$path = $page_id ? get_page_uri( $page_id ) : '';
+		if ( $page_id && $page_id === (int) spp_configured_page( 'dashboard' )?->ID ) {
+			$path = 'dashboard';
+		}
 		if ( 'dashboard' !== $path && ! str_starts_with( $path, 'dashboard/' ) ) {
 			return;
 		}
@@ -441,16 +502,16 @@ final class SPP_Auth {
 		nocache_headers();
 		$access = $this->dashboard_access( $path );
 		if ( 'login' === $access ) {
-			$this->redirect( 'login', '', array( 'redirect_to' => spp_page_url( $path ) ) );
+			$destination = get_permalink( $page_id );
+			if ( $destination !== spp_page_url( 'login' ) ) {
+				$this->redirect( 'login', '', array( 'redirect_to' => $destination ) );
+			}
 		}
 		if ( 'paid' === $access ) {
 			$this->redirect( 'pricing' );
 		}
-		if ( 'messages_role' === $access ) {
-			return; // The messaging shortcode displays the role-specific plan information.
-		}
 		if ( 'forbidden' === $access ) {
-			$this->deny();
+			$this->redirect( 'dashboard' );
 		}
 	}
 
@@ -466,13 +527,31 @@ final class SPP_Auth {
 			return $output;
 		}
 
-		$access = $this->dashboard_access( self::DASHBOARD_SHORTCODES[ $tag ] );
-		return match ( $access ) {
-			'login'      => '<p>' . esc_html__( 'Sign in to access this section.', 'sports-player-platform' ) . ' <a href="' . esc_url( spp_page_url( 'login' ) ) . '">' . esc_html__( 'Log In', 'sports-player-platform' ) . '</a></p>',
-			'paid'       => '<p>' . esc_html__( 'This section requires an active paid membership.', 'sports-player-platform' ) . ' <a href="' . esc_url( spp_page_url( 'pricing' ) ) . '">' . esc_html__( 'View Plans', 'sports-player-platform' ) . '</a></p>',
-			'messages_role' => SPP_Messaging::access_notice(),
-			'forbidden'  => '<p>' . esc_html__( 'Your account cannot access this section.', 'sports-player-platform' ) . '</p>',
-			default      => $output,
+		$path = self::DASHBOARD_SHORTCODES[ $tag ];
+		$active_tab = match ( $path ) {
+			'dashboard'            => 'overview',
+			'dashboard/edit-profile' => 'edit-profile',
+			'dashboard/shortlist'  => 'shortlist',
+			'dashboard/recruiting' => 'recruiting',
+			'dashboard/messages'   => 'messages',
+			'dashboard/membership' => 'membership',
+			default                => 'overview',
+		};
+		$forbidden_title = __( 'This section is not available for your account type', 'sports-player-platform' );
+		$forbidden_message = __( 'Return to your dashboard and use the tools available to your Player, Coach, or Parent/Guardian role.', 'sports-player-platform' );
+		if ( 'dashboard/shortlist' === $path ) {
+			$forbidden_title = __( 'Shortlists are for Coach and Parent/Guardian accounts', 'sports-player-platform' );
+			$forbidden_message = __( 'Player accounts can manage their profile, membership, messages, and public presence. Shortlist tools are available to Coach and Parent/Guardian accounts.', 'sports-player-platform' );
+		} elseif ( 'dashboard/recruiting' === $path ) {
+			$forbidden_title = __( 'Recruiting Lists are available for Coach accounts', 'sports-player-platform' );
+			$forbidden_message = __( 'Use your profile, shortlist, membership, and messages from the dashboard. Recruiting list creation is reserved for eligible Coach accounts.', 'sports-player-platform' );
+		}
+		return match ( $this->dashboard_access( $path ) ) {
+			'login'         => '<p>' . esc_html__( 'Sign in to access this section.', 'sports-player-platform' ) . ' <a href="' . esc_url( spp_page_url( 'login' ) ) . '">' . esc_html__( 'Log In', 'sports-player-platform' ) . '</a></p>',
+			'paid'          => SPP_Dashboard::restricted_notice( $active_tab, __( 'This tool requires an active membership', 'sports-player-platform' ), __( 'Upgrade your FAAST membership to unlock this account feature, then return here to continue.', 'sports-player-platform' ) ),
+			'messages_role' => SPP_Dashboard::restricted_notice( $active_tab, __( 'Messaging is not available for this account type', 'sports-player-platform' ), SPP_Messaging::access_notice() ),
+			'forbidden'     => SPP_Dashboard::restricted_notice( $active_tab, $forbidden_title, $forbidden_message ),
+			default         => $output,
 		};
 	}
 
@@ -490,7 +569,10 @@ final class SPP_Auth {
 			if ( '' === SPP_Messaging::role( get_current_user_id() ) ) {
 				return 'messages_role';
 			}
-			return SPP_Messaging::paid( get_current_user_id() ) ? '' : 'paid';
+			$has_messages = SPP_Message_Store::conversation_count( get_current_user_id() ) > 0;
+			$has_family = SPP_Guardian::parent_has_approved_player( get_current_user_id() )
+				|| SPP_Guardian::player_has_approved_parent( get_current_user_id() );
+			return SPP_Messaging::paid( get_current_user_id() ) || $has_messages || $has_family ? '' : 'paid';
 		}
 		if ( current_user_can( 'manage_options' ) ) {
 			return '';
@@ -584,13 +666,46 @@ final class SPP_Auth {
 		if ( is_user_logged_in() ) {
 			return '<p>' . esc_html__( 'You are already signed in.', 'sports-player-platform' ) . '</p>';
 		}
+		$roles = SPP_Auth_Roles::registration_roles();
+		$role  = sanitize_key( self::query( 'spp_role' ) );
 		return $this->load_template(
 			'register',
 			array(
 				'status' => self::query( 'spp_auth' ),
-				'roles'  => SPP_Auth_Roles::registration_roles(),
+				'roles'  => $roles,
+				'role'   => isset( $roles[ $role ] ) ? $role : '',
 			)
 		);
+	}
+
+	private function is_auth_landing(): bool {
+		$page = get_queried_object();
+		return is_page() && $page instanceof WP_Post && ! post_password_required( $page ) && (
+			has_shortcode( $page->post_content, 'spp_login_form' ) || has_shortcode( $page->post_content, 'spp_register_form' )
+		);
+	}
+
+	public function auth_page_template( string $template ): string {
+		if ( function_exists( 'amelia_render_home_block' ) && $this->is_auth_landing() ) {
+			return SPP_PLUGIN_DIR . 'templates/auth/page.php';
+		}
+		return $template;
+	}
+
+	public function enqueue_auth_assets(): void {
+		if ( ! $this->is_auth_landing() ) {
+			return;
+		}
+
+		$dependencies = array();
+		if ( function_exists( 'amelia_render_home_block' ) ) {
+			wp_enqueue_style( 'amelia-home', get_theme_file_uri( 'assets/css/main.css' ), array(), (string) filemtime( get_theme_file_path( 'assets/css/main.css' ) ) );
+			wp_enqueue_style( 'amelia-responsive', get_theme_file_uri( 'assets/css/responsive.css' ), array( 'amelia-home' ), wp_get_theme()->get( 'Version' ) );
+			wp_enqueue_script( 'amelia-home', get_theme_file_uri( 'assets/js/main.js' ), array(), (string) filemtime( get_theme_file_path( 'assets/js/main.js' ) ), array( 'strategy' => 'defer', 'in_footer' => true ) );
+			$dependencies[] = 'amelia-responsive';
+		}
+
+		wp_enqueue_style( 'spp-auth', SPP_PLUGIN_URL . 'assets/css/auth.css', $dependencies, (string) filemtime( SPP_PLUGIN_DIR . 'assets/css/auth.css' ) );
 	}
 
 	/**

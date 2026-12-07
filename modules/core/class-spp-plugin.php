@@ -148,27 +148,33 @@ final class SPP_Plugin {
 	private function load_core_classes(): void {
 		require_once SPP_PLUGIN_DIR . 'includes/database/class-spp-db.php';
 		require_once SPP_PLUGIN_DIR . 'includes/player/class-spp-player-profile.php';
+		require_once SPP_PLUGIN_DIR . 'includes/relationships/class-spp-guardian.php';
 		require_once SPP_PLUGIN_DIR . 'includes/functions.php';
 		require_once SPP_PLUGIN_DIR . 'includes/auth/class-spp-auth.php';
 		require_once SPP_PLUGIN_DIR . 'includes/membership/class-spp-membership.php';
 		require_once SPP_PLUGIN_DIR . 'includes/payment/class-spp-payment.php';
 		require_once SPP_PLUGIN_DIR . 'includes/messaging/class-spp-messaging.php';
 		require_once SPP_PLUGIN_DIR . 'includes/recruiting/class-spp-recruiting.php';
+		require_once SPP_PLUGIN_DIR . 'includes/rankings/class-spp-rankings.php';
 		require_once SPP_PLUGIN_DIR . 'includes/dashboard/class-spp-dashboard.php';
 		require_once SPP_PLUGIN_DIR . 'includes/dashboard/class-spp-dashboard-profile.php';
 		require_once SPP_PLUGIN_DIR . 'includes/dashboard/class-spp-dashboard-media.php';
 		require_once SPP_PLUGIN_DIR . 'includes/dashboard/class-spp-dashboard-billing.php';
 		require_once SPP_PLUGIN_DIR . 'includes/email/class-spp-email.php';
 		require_once SPP_PLUGIN_DIR . 'includes/settings/class-spp-settings.php';
+		require_once SPP_PLUGIN_DIR . 'includes/settings/class-spp-pricing-settings.php';
 
 		SPP_Auth::get_instance();
+		SPP_Guardian::get_instance();
 		SPP_Membership::get_instance();
 		SPP_Payment::get_instance();
 		SPP_Messaging::get_instance();
 		SPP_Recruiting::get_instance();
+		SPP_Rankings::get_instance();
 		SPP_Dashboard::get_instance();
 		SPP_Email::get_instance();
 		SPP_Settings::get_instance();
+		SPP_Pricing_Settings::get_instance();
 	}
 
 	/**
@@ -198,7 +204,9 @@ final class SPP_Plugin {
 
 		if ( is_admin() || wp_doing_ajax() ) {
 			require_once SPP_PLUGIN_DIR . 'admin/class-spp-player-editor.php';
+			require_once SPP_PLUGIN_DIR . 'admin/class-spp-team-editor.php';
 			new SPP_Player_Editor();
+			new SPP_Team_Editor();
 			do_action( 'spp_admin_loaded' );
 		}
 	}

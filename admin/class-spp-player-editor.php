@@ -11,12 +11,16 @@ final class SPP_Player_Editor {
 
     private array $invalid_fields = [];
 
+    private string $save_error_token = '';
+
+    private int $result_post_id = 0;
+
     public function __construct() {
         add_action('add_meta_boxes_player', [$this, 'add_profile_boxes']);
         add_action('admin_enqueue_scripts', [$this, 'enqueue_assets']);
         add_action('save_post_player', [$this, 'save_profile'], 10, 2);
         add_action('admin_notices', [$this, 'show_validation_notice']);
-        add_filter('redirect_post_location', [$this, 'add_validation_result']);
+        add_filter('redirect_post_location', [$this, 'add_validation_result'], 10, 2);
         add_filter('enter_title_here', [$this, 'player_name_placeholder'], 10, 2);
     }
 
@@ -219,6 +223,10 @@ final class SPP_Player_Editor {
     }
 
     public function save_profile(int $post_id, WP_Post $post): void {
+        $this->invalid_fields = [];
+        $this->save_error_token = '';
+        $this->result_post_id = 0;
+
         $nonce = $_POST['spp_player_profile_nonce'] ?? '';
         $fields = $_POST['spp_player_profile'] ?? null;
         if ((defined('DOING_AUTOSAVE') && DOING_AUTOSAVE)
@@ -231,25 +239,88 @@ final class SPP_Player_Editor {
             return;
         }
 
-        $this->invalid_fields = SPP_Player_Profile::save($post_id, wp_unslash($fields));
+        $this->result_post_id = $post_id;
+        if (!SPP_Player_Profile::acquire_roster_lock()) {
+            $this->invalid_fields = ['team_seasons'];
+            $this->queue_save_error($post_id, SPP_Player_Profile::roster_lock_error());
+            return;
+        }
+
+        try {
+            $this->invalid_fields = SPP_Player_Profile::save($post_id, wp_unslash($fields));
+            $message = $this->invalid_fields ? SPP_Player_Profile::last_error() : '';
+            if ($message !== '') {
+                $this->queue_save_error($post_id, $message);
+            }
+        } finally {
+            SPP_Player_Profile::release_roster_lock();
+        }
     }
 
-    public function add_validation_result(string $url): string {
-        if (!$this->invalid_fields) {
+    private function queue_save_error(int $post_id, string $message): void {
+        $token = bin2hex(random_bytes(16));
+        if (set_transient($this->save_error_key($token), [
+            'message' => $message,
+            'user'    => get_current_user_id(),
+            'player'  => $post_id,
+        ], 120)) {
+            $this->save_error_token = $token;
+        }
+    }
+
+    private function save_error_key(string $token): string {
+        return 'spp_player_save_error_' . $token;
+    }
+
+    public function add_validation_result(string $url, int $post_id = 0): string {
+        if ($post_id && $post_id !== $this->result_post_id) {
             return $url;
         }
 
-        return add_query_arg('spp_player_invalid', implode(',', $this->invalid_fields), $url);
+        if ($this->invalid_fields) {
+            $url = add_query_arg('spp_player_invalid', implode(',', $this->invalid_fields), $url);
+        }
+        if ($this->save_error_token !== '') {
+            $url = add_query_arg('spp_player_error', $this->save_error_token, $url);
+        }
+
+        return $url;
     }
 
     public function show_validation_notice(): void {
         $screen = get_current_screen();
+        if (!$screen || $screen->base !== 'post' || $screen->post_type !== 'player') {
+            return;
+        }
+
+        $raw_post_id = $_GET['post'] ?? 0;
+        $post_id = is_scalar($raw_post_id) ? absint($raw_post_id) : 0;
+        $token = $_GET['spp_player_error'] ?? '';
+        $specific_error_shown = false;
+        if ($post_id > 0 && is_string($token) && preg_match('/\A[0-9a-f]{32}\z/', $token)
+            && current_user_can('edit_post', $post_id)) {
+            $key = $this->save_error_key($token);
+            $payload = get_transient($key);
+            if (is_array($payload)
+                && (int) ($payload['user'] ?? 0) === get_current_user_id()
+                && (int) ($payload['player'] ?? 0) === $post_id
+                && is_string($payload['message'] ?? null)
+                && $payload['message'] !== ''
+                && delete_transient($key)) {
+                printf('<div class="notice notice-error"><p>%s</p></div>', esc_html($payload['message']));
+                $specific_error_shown = true;
+            }
+        }
+
         $invalid = $_GET['spp_player_invalid'] ?? '';
-        if (!$screen || $screen->base !== 'post' || $screen->post_type !== 'player' || !is_string($invalid) || $invalid === '') {
+        if (!is_string($invalid) || $invalid === '') {
             return;
         }
 
         $keys = explode(',', sanitize_text_field(wp_unslash($invalid)));
+        if ($specific_error_shown) {
+            $keys = array_diff($keys, ['team_seasons']);
+        }
         $fields = array_intersect_key(SPP_Player_Profile::fields(), array_flip($keys));
         if ($fields) {
             printf(

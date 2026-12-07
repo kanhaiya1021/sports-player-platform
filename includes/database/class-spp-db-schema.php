@@ -67,7 +67,8 @@ updated_at timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 PRIMARY KEY  (id),
 KEY player_id_idx (player_id),
 KEY ranking_category_id_idx (ranking_category_id),
-KEY effective_date_idx (effective_date)
+KEY effective_date_idx (effective_date),
+UNIQUE KEY player_category_idx (player_id,ranking_category_id)
 SQL
 			,
 			'rankings_history'   => <<<'SQL'
@@ -92,6 +93,7 @@ name varchar(255) NOT NULL,
 description text,
 is_active tinyint(1) NOT NULL DEFAULT 1,
 created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+updated_at timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 PRIMARY KEY  (id),
 UNIQUE KEY name_idx (name)
 SQL
@@ -178,6 +180,7 @@ list_name varchar(255) DEFAULT NULL,
 description longtext,
 sport varchar(100) DEFAULT '',
 is_private tinyint(1) NOT NULL DEFAULT 1,
+share_key varchar(64) DEFAULT NULL,
 created_at timestamp DEFAULT CURRENT_TIMESTAMP,
 updated_at timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 is_active tinyint(1) NOT NULL DEFAULT 1,
@@ -224,6 +227,23 @@ saved_at timestamp DEFAULT CURRENT_TIMESTAMP,
 notes text,
 PRIMARY KEY  (id),
 UNIQUE KEY user_player_idx (user_id, player_id)
+SQL
+			,
+			'guardian_links'     => <<<'SQL'
+id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+parent_user_id bigint(20) unsigned NOT NULL,
+player_id bigint(20) unsigned NOT NULL,
+relationship varchar(50) NOT NULL DEFAULT 'guardian',
+status varchar(20) NOT NULL DEFAULT 'pending',
+requested_by bigint(20) unsigned NOT NULL,
+contact_allowed tinyint(1) NOT NULL DEFAULT 1,
+created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+approved_at datetime DEFAULT NULL,
+updated_at timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+PRIMARY KEY  (id),
+UNIQUE KEY parent_player_idx (parent_user_id,player_id),
+KEY player_status_idx (player_id,status),
+KEY parent_status_idx (parent_user_id,status)
 SQL
 			,
 			'notifications'      => <<<'SQL'

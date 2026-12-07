@@ -18,21 +18,31 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<div class="spp-pricing-grid">
 		<?php foreach ( $view['plans'] as $plan_id => $plan ) : ?>
 			<?php $is_current = $view['current'] === $plan_id; ?>
-			<section class="spp-pricing-card<?php echo ! empty( $plan['popular'] ) ? ' is-popular' : ''; ?><?php echo $is_current ? ' is-current' : ''; ?>">
+			<section id="spp-plan-<?php echo esc_attr( $plan_id ); ?>" class="spp-pricing-card<?php echo ! empty( $plan['popular'] ) ? ' is-popular' : ''; ?><?php echo $is_current ? ' is-current' : ''; ?>">
 				<?php if ( ! empty( $plan['popular'] ) ) : ?>
 					<p class="spp-pricing-badge"><?php esc_html_e( 'Most Popular', 'sports-player-platform' ); ?></p>
 				<?php endif; ?>
 				<h3><?php echo esc_html( $plan['name'] ); ?></h3>
 				<p class="spp-pricing-price">
-					<strong><?php echo esc_html( '$' . number_format_i18n( $plan['price'], 0 ) ); ?></strong>
+					<strong><?php echo esc_html( SPP_Pricing::format_price( $plan ) ); ?></strong>
 					<span><?php echo esc_html( $plan['currency'] . ' · ' . $plan['interval_label'] ); ?></span>
 				</p>
+				<?php if ( ! empty( $plan['description'] ) ) : ?>
+					<p class="spp-pricing-description"><?php echo esc_html( $plan['description'] ); ?></p>
+				<?php endif; ?>
+				<?php if ( ! empty( $plan['features'] ) ) : ?>
+					<ul class="spp-pricing-features">
+						<?php foreach ( $plan['features'] as $feature ) : ?>
+							<li><?php echo esc_html( $feature ); ?></li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endif; ?>
 				<div class="spp-pricing-action">
 					<?php if ( $is_current ) : ?>
 						<p class="spp-pricing-current"><?php esc_html_e( 'Current plan', 'sports-player-platform' ); ?></p>
 					<?php elseif ( 'free' === $plan_id ) : ?>
 						<a class="spp-pricing-button secondary" href="<?php echo esc_url( $view['is_member'] ? spp_page_url( 'dashboard' ) : spp_page_url( 'register' ) ); ?>">
-							<?php echo $view['is_member'] ? esc_html__( 'Go to Dashboard', 'sports-player-platform' ) : esc_html__( 'Get started free', 'sports-player-platform' ); ?>
+							<?php echo $view['is_member'] ? esc_html__( 'Go to Dashboard', 'sports-player-platform' ) : esc_html( $plan['cta'] ); ?>
 						</a>
 					<?php elseif ( $view['manage'] ) : ?>
 						<a class="spp-pricing-button secondary" href="<?php echo esc_url( spp_page_url( 'dashboard/membership' ) ); ?>"><?php esc_html_e( 'Manage subscription', 'sports-player-platform' ); ?></a>
@@ -48,7 +58,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<input type="hidden" name="nonce" value="<?php echo esc_attr( wp_create_nonce( 'spp_pricing_nonce' ) ); ?>">
 							<input type="hidden" name="plan" value="<?php echo esc_attr( $plan_id ); ?>">
 							<button type="submit" class="spp-pricing-button">
-								<?php echo $view['pending'] === $plan_id ? esc_html__( 'Resume checkout', 'sports-player-platform' ) : esc_html__( 'Continue to checkout', 'sports-player-platform' ); ?>
+								<?php echo $view['pending'] === $plan_id ? esc_html__( 'Resume checkout', 'sports-player-platform' ) : esc_html( $plan['cta'] ); ?>
 							</button>
 							<p class="spp-pricing-error" data-spp-checkout-feedback role="status" tabindex="-1" hidden></p>
 						</form>

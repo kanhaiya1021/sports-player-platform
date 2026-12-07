@@ -26,13 +26,13 @@ $spp_login_error_codes = array( 'registered_mail_failed', 'unverified', 'throttl
 $spp_login_error       = in_array( $view['status'], $spp_login_error_codes, true );
 ?>
 <div class="spp-auth-container spp-login-form">
+	<h2 class="spp-auth-card-title"><?php esc_html_e( 'Log in', 'sports-player-platform' ); ?></h2>
 	<?php if ( isset( $spp_login_messages[ $view['status'] ] ) ) : ?>
 		<div class="spp-notice <?php echo $spp_login_error ? 'spp-notice-error' : 'spp-notice-success'; ?>" role="<?php echo $spp_login_error ? 'alert' : 'status'; ?>">
 			<p><?php echo esc_html( $spp_login_messages[ $view['status'] ] ); ?></p>
 		</div>
 	<?php endif; ?>
 
-	<h3><?php esc_html_e( 'Log In', 'sports-player-platform' ); ?></h3>
 	<form method="post" action="<?php echo esc_url( spp_page_url( 'login' ) ); ?>" class="spp-form">
 		<?php wp_nonce_field( 'spp_auth_login', 'spp_nonce', false ); ?>
 		<input type="hidden" name="spp_auth_action" value="login">
@@ -41,23 +41,24 @@ $spp_login_error       = in_array( $view['status'], $spp_login_error_codes, true
 		<?php endif; ?>
 
 		<p class="spp-form-field">
-			<label for="spp_username"><?php esc_html_e( 'Username or Email', 'sports-player-platform' ); ?></label>
+			<label for="spp_username"><?php esc_html_e( 'Username or email', 'sports-player-platform' ); ?></label>
 			<input type="text" name="username" id="spp_username" required autocomplete="username">
 		</p>
 		<p class="spp-form-field">
 			<label for="spp_password"><?php esc_html_e( 'Password', 'sports-player-platform' ); ?></label>
 			<input type="password" name="password" id="spp_password" required autocomplete="current-password">
 		</p>
-		<p class="spp-form-field">
+		<div class="spp-auth-login-options">
 			<label><input type="checkbox" name="remember" value="1"> <?php esc_html_e( 'Remember me', 'sports-player-platform' ); ?></label>
-		</p>
+			<a href="<?php echo esc_url( spp_page_url( 'reset-password' ) ); ?>"><?php esc_html_e( 'Forgot your password?', 'sports-player-platform' ); ?></a>
+		</div>
 		<p class="spp-form-submit">
-			<button type="submit" class="button button-primary spp-btn-primary"><?php esc_html_e( 'Log In', 'sports-player-platform' ); ?></button>
+			<button type="submit" class="spp-auth-button"><?php esc_html_e( 'Log in', 'sports-player-platform' ); ?></button>
 		</p>
 	</form>
 
 	<div class="spp-auth-links">
-		<a href="<?php echo esc_url( spp_page_url( 'reset-password' ) ); ?>"><?php esc_html_e( 'Forgot your password?', 'sports-player-platform' ); ?></a>
+		<span><?php esc_html_e( 'New to Faast?', 'sports-player-platform' ); ?></span>
 		<a href="<?php echo esc_url( spp_page_url( 'register' ) ); ?>"><?php esc_html_e( 'Create an account', 'sports-player-platform' ); ?></a>
 	</div>
 
@@ -76,7 +77,7 @@ $spp_login_error       = in_array( $view['status'], $spp_login_error_codes, true
 					<input type="text" name="identity" id="spp_resend_identity" required autocomplete="username">
 				</p>
 				<p class="spp-form-submit">
-					<button type="submit" class="button"><?php esc_html_e( 'Send verification link', 'sports-player-platform' ); ?></button>
+					<button type="submit" class="spp-auth-button spp-auth-button--secondary"><?php esc_html_e( 'Send verification link', 'sports-player-platform' ); ?></button>
 				</p>
 			</form>
 		</details>

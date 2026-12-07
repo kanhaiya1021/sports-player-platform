@@ -50,8 +50,17 @@ get_header();
         $video_url        = (string) get_post_meta($player_id, 'videos_highlights', true);
 
         $author_id        = SPP_Player_Profile::owner_id(get_post($player_id));
-        $is_coach         = is_user_logged_in() && (current_user_can('create_recruiting_list') || current_user_can('manage_options'));
         $can_save         = is_user_logged_in() && (current_user_can('view_saved_players') || current_user_can('manage_options'));
+        $edit_player_url  = get_edit_post_link($player_id, 'raw');
+        if (!$edit_player_url && is_user_logged_in()) {
+            $edit_player_url = admin_url('post.php?post=' . $player_id . '&action=edit');
+        }
+        $can_edit_player  = is_user_logged_in()
+            && (
+                current_user_can('edit_post', $player_id)
+                || current_user_can('edit_posts')
+                || current_user_can('manage_options')
+            );
 
         // Calculate age from DOB
         $age = '';
@@ -69,6 +78,14 @@ get_header();
         $status_class = 'recruiting-status-' . esc_attr($recruiting_stat);
         $status_label = ucfirst($recruiting_stat);
         ?>
+
+        <?php if ($can_edit_player): ?>
+            <div class="spp-player-admin-actions">
+                <a class="button" href="<?php echo esc_url($edit_player_url); ?>">
+                    <?php esc_html_e('Edit Player', 'sports-player-platform'); ?>
+                </a>
+            </div>
+        <?php endif; ?>
 
         <!-- Player Header -->
         <div class="spp-player-header">
@@ -232,25 +249,9 @@ get_header();
                     </div>
                 <?php endif; ?>
 
-                <?php if ($is_coach && class_exists('SPP_Recruiting')): ?>
-                    <?php $coach_lists = SPP_Recruiting::get_instance()->get_recruiting_lists(get_current_user_id()); ?>
-                    <?php if (!empty($coach_lists)): ?>
-                        <div class="spp-box spp-add-to-list">
-                            <h3>Add to Recruiting List</h3>
-                            <form id="spp-add-to-list-form">
-                                <input type="hidden" name="player_id" value="<?php echo esc_attr($player_id); ?>">
-                                <select name="list_id" required>
-                                    <option value="">Select List...</option>
-                                    <?php foreach ($coach_lists as $cl): ?>
-                                        <option value="<?php echo esc_attr($cl['id']); ?>"><?php echo esc_html($cl['name']); ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <button type="submit" class="spp-btn-primary spp-btn-block">Add to List</button>
-                                <small id="spp-add-to-list-msg"></small>
-                            </form>
-                        </div>
-                    <?php endif; ?>
-                <?php endif; ?>
+                <div class="spp-add-to-list">
+                    <?php require SPP_PLUGIN_DIR . 'templates/player/recruiting-list-form.php'; ?>
+                </div>
 
                 <?php if ($gallery): ?>
                     <?php $gallery_images = array_filter(array_map('trim', explode(',', $gallery))); ?>

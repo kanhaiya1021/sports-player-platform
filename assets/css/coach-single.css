@@ -1,0 +1,269 @@
+.spp-coach-single {
+    background: radial-gradient(ellipse at 10% 20%, #3b2230 0, transparent 42%), #121119;
+    color: #f7f3f8;
+    overflow: hidden;
+}
+
+.spp-coach-single-container {
+    width: min(1400px, calc(100% - 48px));
+    margin-inline: auto;
+}
+
+.spp-coach-hero {
+    position: relative;
+    padding: 90px 0 70px;
+    border-bottom: 1px solid #3d303c;
+}
+
+.spp-coach-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 52%;
+    background: radial-gradient(circle, #ef244435, transparent 65%);
+    pointer-events: none;
+}
+
+.spp-coach-hero-grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(280px, 500px) minmax(0, 1fr);
+    gap: clamp(40px, 7vw, 110px);
+    align-items: center;
+}
+
+.spp-coach-portrait {
+    min-height: 520px;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    border: 1px solid #4b3947;
+    border-radius: 28px;
+    background: linear-gradient(145deg, #513947, #1b1821);
+    box-shadow: 0 35px 80px #0008;
+}
+
+.spp-coach-portrait img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 520px;
+    object-fit: cover;
+}
+
+.spp-coach-portrait > span {
+    font-size: clamp(100px, 18vw, 220px);
+    font-weight: 800;
+    color: #ffffff24;
+}
+
+.spp-coach-back,
+.spp-event-back {
+    color: #d9d0dc;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.spp-coach-eyebrow {
+    margin: 40px 0 14px;
+    color: #ff3f58;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+}
+
+.spp-coach-hero-copy h1 {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(44px, 6vw, 88px);
+    line-height: .98;
+    overflow-wrap: anywhere;
+    text-transform: uppercase;
+}
+
+.spp-coach-role {
+    max-width: 720px;
+    margin: 26px 0 0;
+    color: #d8d0dc;
+    font-size: clamp(18px, 2vw, 25px);
+    line-height: 1.55;
+}
+
+.spp-coach-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 0;
+    margin: 42px 0 0;
+    list-style: none;
+}
+
+.spp-coach-facts li {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid #423640;
+    border-radius: 14px;
+    background: #ffffff08;
+}
+
+.spp-coach-facts strong,
+.spp-coach-facts span {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.spp-coach-facts strong { color: #fff; font-size: 20px; }
+.spp-coach-facts span { margin-top: 6px; color: #aca3af; font-size: 12px; text-transform: uppercase; }
+
+.spp-coach-availability {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 24px 0 0;
+    color: #d8d0dc;
+    font-size: 15px;
+}
+
+.spp-coach-availability span {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    border-radius: 50%;
+    background: #39d98a;
+    box-shadow: 0 0 0 5px #39d98a20;
+}
+
+.spp-coach-actions {
+    margin-top: 28px;
+}
+
+.spp-coach-actions .amelia-button {
+    min-width: 190px;
+}
+
+.spp-coach-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(280px, .8fr);
+    gap: 28px;
+    padding-block: 72px 100px;
+}
+
+.spp-coach-sidebar { display: grid; align-content: start; gap: 28px; }
+
+.spp-coach-panel {
+    padding: clamp(26px, 4vw, 48px);
+    border: 1px solid #3d3340;
+    border-radius: 24px;
+    background: linear-gradient(145deg, #1b1922eb, #211c28e8);
+}
+
+.spp-coach-panel h2 {
+    margin: 0 0 24px;
+    color: #fff;
+    font-size: clamp(24px, 3vw, 34px);
+    text-transform: uppercase;
+}
+
+.spp-coach-content,
+.spp-coach-biography > p {
+    color: #d2cad6;
+    font-size: 16px;
+    line-height: 1.8;
+}
+
+.spp-coach-content > :first-child { margin-top: 0; }
+.spp-coach-content > :last-child { margin-bottom: 0; }
+
+.spp-coach-detail-section {
+    margin-top: 38px;
+    padding-top: 32px;
+    border-top: 1px solid #ffffff16;
+}
+
+.spp-coach-detail-section h3 {
+    margin: 0 0 14px;
+    color: #fff;
+    font-size: 21px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.spp-coach-detail-section p,
+.spp-coach-sidebar-copy {
+    color: #d2cad6;
+    font-size: 16px;
+    line-height: 1.75;
+}
+
+.spp-coach-video {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border-radius: 16px;
+    background: #09080d;
+}
+
+.spp-coach-video :is(iframe, embed, object) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.spp-coach-video-link {
+    display: inline-flex;
+    padding: 12px 0;
+    color: #ff5364;
+    font-weight: 800;
+}
+
+.spp-coach-highlights { padding: 0; margin: 0; list-style: none; }
+.spp-coach-highlights li { position: relative; padding: 12px 0 12px 26px; border-bottom: 1px solid #ffffff12; color: #d9d0dd; }
+.spp-coach-highlights li:last-child { border-bottom: 0; }
+.spp-coach-highlights li::before { content: ""; position: absolute; left: 0; top: 20px; width: 9px; height: 9px; border-radius: 50%; background: #f02241; }
+
+.spp-coach-contact { display: grid; gap: 12px; }
+.spp-coach-contact h2 { margin-bottom: 8px; }
+.spp-coach-contact a { color: #fff; overflow-wrap: anywhere; }
+
+.spp-coach-single-site > .amelia-game-cta { isolation: isolate; overflow: hidden; }
+.spp-coach-single :is(a, button):focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+
+@media (max-width: 900px) {
+    .spp-coach-hero-grid,
+    .spp-coach-detail-grid { grid-template-columns: 1fr; }
+    .spp-coach-portrait { max-width: 600px; min-height: 420px; }
+    .spp-coach-portrait img { min-height: 420px; }
+    .spp-coach-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+    .spp-coach-single-container { width: min(100% - 32px, 1400px); }
+    .spp-coach-hero { padding: 48px 0; }
+    .spp-coach-portrait,
+    .spp-coach-portrait img { min-height: 360px; }
+    .spp-coach-facts { grid-template-columns: 1fr; }
+    .spp-coach-detail-grid { padding-block: 36px 64px; }
+    .spp-coach-panel { border-radius: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spp-coach-single * { scroll-behavior: auto !important; }
+}
+.spp-coach-inline-message {
+	margin-top: 18px;
+}
+
+.spp-coach-inline-message .spp-compose-form {
+	max-width: 520px;
+	margin-top: 0;
+	padding: 20px;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-radius: 16px;
+	background: rgba(12, 17, 25, 0.82);
+}

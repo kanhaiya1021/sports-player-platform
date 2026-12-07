@@ -170,3 +170,192 @@
         line-height: 28px;
     }
 }
+
+/* Premium admin consistency */
+.spp-admin-screen .spp-admin-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 15px 0;
+}
+
+.spp-admin-screen .spp-admin-table {
+    border: 1px solid #dcdcde;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.spp-admin-screen .spp-admin-inline-actions {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.spp-admin-screen .spp-admin-muted {
+    margin: 4px 0 0;
+    color: #646970;
+}
+
+.spp-admin-screen .spp-admin-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.spp-admin-screen .spp-admin-badge-success {
+    color: #056b37;
+    background: #e8f7ee;
+}
+
+.spp-admin-screen .spp-admin-badge-danger {
+    color: #8a1f11;
+    background: #fcebea;
+}
+
+.spp-admin-screen .spp-admin-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+}
+
+.spp-admin-screen .spp-admin-kpi-card {
+    padding: 16px;
+    margin: 0;
+}
+
+.spp-admin-screen .spp-admin-kpi-card h3 {
+    margin-top: 0;
+}
+
+.spp-admin-screen .spp-admin-kpi-value {
+    font-size: 26px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.spp-admin-screen .spp-admin-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 16px;
+}
+
+.spp-admin-screen .spp-admin-card {
+    margin: 0;
+    max-width: none;
+}
+
+.spp-admin-screen .spp-admin-wide-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 20px;
+    margin-top: 24px;
+}
+
+.spp-admin-screen .spp-admin-section-title {
+    margin-top: 28px;
+}
+
+/* Keep Analytics reports inside the admin content column on narrow screens. */
+.spp-admin-analytics .spp-admin-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+
+.spp-admin-analytics .spp-admin-wide-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+
+.spp-admin-analytics .spp-admin-kpi-card,
+.spp-admin-analytics .spp-admin-card,
+.spp-admin-analytics .spp-admin-wide-grid > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.spp-admin-analytics .spp-admin-report-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.spp-admin-analytics .spp-admin-report-table-scroll:focus-visible {
+    outline: 2px solid #2271b1;
+    outline-offset: -2px;
+}
+
+.spp-admin-analytics .spp-admin-report-table-scroll th,
+.spp-admin-analytics .spp-admin-report-table-scroll td {
+    overflow-wrap: anywhere;
+}
+
+.spp-admin-analytics .spp-admin-report-transactions {
+    min-width: 42rem;
+}
+
+/* Rankings admin refinements */
+.spp-rankings-admin .spp-admin-card {
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.spp-rankings-admin .spp-admin-card h2,
+.spp-rankings-admin .spp-admin-card h3 {
+    margin-top: 0;
+}
+
+.spp-rankings-admin .spp-admin-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+    margin-bottom: 16px;
+}
+
+.spp-rankings-admin .spp-admin-inline-actions form {
+    display: inline-flex;
+}
+
+.spp-admin-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    padding: 16px;
+}
+
+.spp-admin-modal[hidden] {
+    display: none;
+}
+
+.spp-admin-modal-content {
+    position: relative;
+    width: min(560px, 100%);
+    background: #fff;
+    border-radius: 10px;
+    padding: 20px;
+    border: 1px solid #dcdcde;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+}
+
+.spp-admin-modal-close {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    border: 0;
+    background: transparent;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    color: #646970;
+}

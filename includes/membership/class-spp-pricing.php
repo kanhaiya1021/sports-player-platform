@@ -14,12 +14,150 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class SPP_Pricing {
 	/**
+	 * Return the shared plan catalogue used by pricing views and checkout.
+	 *
+	 * Saved plan fields override the current defaults, so installs without the
+	 * new option keep the existing plans and rates.
+	 *
+	 * @return array
+	 */
+	public static function get_plans(): array {
+		$defaults = self::default_plans();
+		$option   = get_option( 'spp_pricing', array() );
+		$option   = is_array( $option ) ? $option : array();
+		$stored   = isset( $option['plans'] ) && is_array( $option['plans'] ) ? $option['plans'] : $option;
+		$featured = array_key_exists( 'featured', $option ) && is_string( $option['featured'] )
+			? sanitize_key( $option['featured'] )
+			: null;
+
+		if ( null === $featured || ( '' !== $featured && ! isset( $defaults[ $featured ] ) ) ) {
+			$featured = '';
+			foreach ( $defaults as $default_id => $default_plan ) {
+				if ( ! empty( $default_plan['popular'] ) ) {
+					$featured = $default_id;
+					break;
+				}
+			}
+		}
+
+		$plans = array();
+		foreach ( $defaults as $plan_id => $default ) {
+			$saved = isset( $stored[ $plan_id ] ) && is_array( $stored[ $plan_id ] ) ? $stored[ $plan_id ] : array();
+			$plan  = $default;
+
+			foreach ( array( 'name', 'price', 'interval_label', 'description', 'features', 'cta' ) as $key ) {
+				if ( array_key_exists( $key, $saved ) ) {
+					$plan[ $key ] = $saved[ $key ];
+				}
+			}
+
+			$plan['id']             = $plan_id;
+			$plan['name']           = is_string( $plan['name'] ) && '' !== trim( $plan['name'] ) ? $plan['name'] : $default['name'];
+			$plan['price']          = is_numeric( $plan['price'] ) && is_finite( (float) $plan['price'] ) ? max( 0.0, (float) $plan['price'] ) : $default['price'];
+			if ( 'free' === $plan_id ) {
+				$plan['price'] = 0.0;
+			}
+			$plan['interval_label'] = is_string( $plan['interval_label'] ) && '' !== trim( $plan['interval_label'] ) ? $plan['interval_label'] : $default['interval_label'];
+			$plan['description']    = is_string( $plan['description'] ) ? $plan['description'] : $default['description'];
+			$plan['features']       = self::normalize_features( $plan['features'] );
+			$plan['cta']            = is_string( $plan['cta'] ) && '' !== trim( $plan['cta'] ) ? $plan['cta'] : $default['cta'];
+			$plan['popular']        = $featured === $plan_id;
+
+			$plans[ $plan_id ] = $plan;
+		}
+
+		return $plans;
+	}
+
+	/**
+	 * Return the built-in plan values used when the shared option is empty.
+	 *
+	 * Descriptions, features and calls to action migrate the values currently
+	 * shown by the homepage and pricing page.
+	 *
+	 * @return array
+	 */
+	public static function default_plans(): array {
+		$features = self::comparison_features();
+
+		return array(
+			'free'    => array(
+				'id'             => 'free',
+				'name'           => __( 'Free', 'sports-player-platform' ),
+				'price'          => 0.00,
+				'currency'       => 'USD',
+				'interval'       => 'forever',
+				'interval_label' => __( 'Forever', 'sports-player-platform' ),
+				'description'    => __( 'Browse athletes and explore player rankings.', 'sports-player-platform' ),
+				'features'       => $features['free'],
+				'cta'            => __( 'Get started free', 'sports-player-platform' ),
+				'popular'        => false,
+			),
+			'monthly' => array(
+				'id'             => 'monthly',
+				'name'           => __( 'Monthly', 'sports-player-platform' ),
+				'price'          => 29.00,
+				'currency'       => 'USD',
+				'interval'       => 'month',
+				'interval_label' => __( 'per month', 'sports-player-platform' ),
+				'description'    => __( 'Get monthly access to recruiting features for eligible accounts.', 'sports-player-platform' ),
+				'features'       => $features['monthly'],
+				'cta'            => __( 'Continue to checkout', 'sports-player-platform' ),
+				'popular'        => false,
+			),
+			'annual'  => array(
+				'id'             => 'annual',
+				'name'           => __( 'Annual', 'sports-player-platform' ),
+				'price'          => 249.00,
+				'currency'       => 'USD',
+				'interval'       => 'year',
+				'interval_label' => __( 'per year', 'sports-player-platform' ),
+				'description'    => __( 'Get a full year of access to recruiting features for eligible accounts.', 'sports-player-platform' ),
+				'features'       => $features['annual'],
+				'cta'            => __( 'Continue to checkout', 'sports-player-platform' ),
+				'popular'        => true,
+			),
+		);
+	}
+
+	/**
+	 * Format a plan amount for the shared pricing displays.
+	 *
+	 * @param array $plan Plan data.
+	 * @return string
+	 */
+	public static function format_price( array $plan ): string {
+		$price    = (float) ( $plan['price'] ?? 0 );
+		$decimals = fmod( $price, 1.0 ) ? 2 : 0;
+		return '$' . number_format_i18n( $price, $decimals );
+	}
+
+	/**
 	 * Enqueue assets early on pages that include the pricing shortcode.
 	 */
 	public static function maybe_enqueue(): void {
 		if ( self::has_shortcode() ) {
 			self::enqueue();
 		}
+		if ( self::is_pricing_page() ) {
+			$dependencies = array( 'spp-pricing' );
+			if ( function_exists( 'amelia_render_home_block' ) ) {
+				wp_enqueue_style( 'amelia-home', get_theme_file_uri( 'assets/css/main.css' ), array(), (string) filemtime( get_theme_file_path( 'assets/css/main.css' ) ) );
+				wp_enqueue_style( 'amelia-responsive', get_theme_file_uri( 'assets/css/responsive.css' ), array( 'amelia-home' ), wp_get_theme()->get( 'Version' ) );
+				wp_enqueue_script( 'amelia-home', get_theme_file_uri( 'assets/js/main.js' ), array(), (string) filemtime( get_theme_file_path( 'assets/js/main.js' ) ), array( 'strategy' => 'defer', 'in_footer' => true ) );
+				$dependencies[] = 'amelia-responsive';
+			}
+			wp_enqueue_style( 'spp-pricing-landing', SPP_PLUGIN_URL . 'assets/css/pricing-landing.css', $dependencies, (string) filemtime( SPP_PLUGIN_DIR . 'assets/css/pricing-landing.css' ) );
+		}
+	}
+
+	private static function is_pricing_page(): bool {
+		$page = spp_configured_page( 'pricing' ) ?? get_page_by_path( 'pricing' );
+		return is_page() && $page instanceof WP_Post && $page->ID === get_queried_object_id() && self::has_shortcode() && ! post_password_required( $page );
+	}
+
+	public static function page_template( string $template ): string {
+		return self::is_pricing_page() ? SPP_PLUGIN_DIR . 'templates/membership/pricing-page.php' : $template;
 	}
 
 	/**
@@ -54,7 +192,7 @@ final class SPP_Pricing {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only return notice.
 		$returned = isset( $_GET['spp_payment'] ) && is_string( $_GET['spp_payment'] ) && 'cancelled' === sanitize_key( wp_unslash( $_GET['spp_payment'] ) );
 		$view     = array(
-			'plans'      => SPP_Payment::get_plans(),
+			'plans'      => self::get_plans(),
 			'current'    => ! $user_id ? '' : ( 'active' === ( $membership['status'] ?? '' ) ? $membership['type'] : 'free' ),
 			'available'  => SPP_Payment::checkout_enabled(),
 			'can_buy'    => $can_checkout,
@@ -71,11 +209,60 @@ final class SPP_Pricing {
 	}
 
 	/**
+	 * Build default plan feature lists from the existing comparison rows.
+	 *
+	 * @return array<string, string[]>
+	 */
+	private static function comparison_features(): array {
+		$features = array(
+			'free'    => array(),
+			'monthly' => array(),
+			'annual'  => array(),
+		);
+		$columns  = array_keys( $features );
+
+		foreach ( self::comparison() as $row ) {
+			foreach ( $columns as $index => $plan_id ) {
+				$value = $row[ $index + 1 ] ?? '';
+				if ( __( 'Unavailable', 'sports-player-platform' ) === $value ) {
+					continue;
+				}
+				$features[ $plan_id ][] = __( 'Included', 'sports-player-platform' ) === $value ? $row[0] : $row[0] . ' · ' . $value;
+			}
+		}
+
+		return $features;
+	}
+
+	/**
+	 * Normalize stored features to a plain list of strings.
+	 *
+	 * @param mixed $features Saved feature values.
+	 * @return string[]
+	 */
+	private static function normalize_features( $features ): array {
+		if ( ! is_array( $features ) ) {
+			return array();
+		}
+
+		$normalized = array();
+		foreach ( $features as $feature ) {
+			if ( is_array( $feature ) ) {
+				$feature = $feature['text'] ?? '';
+			}
+			if ( is_string( $feature ) && '' !== trim( $feature ) ) {
+				$normalized[] = $feature;
+			}
+		}
+		return $normalized;
+	}
+
+	/**
 	 * Return the plan comparison with the relevant account roles.
 	 *
 	 * @return array
 	 */
-	private static function comparison(): array {
+	public static function comparison(): array {
 		$yes = __( 'Included', 'sports-player-platform' );
 		$no  = __( 'Unavailable', 'sports-player-platform' );
 		$all = __( 'Unlimited', 'sports-player-platform' );

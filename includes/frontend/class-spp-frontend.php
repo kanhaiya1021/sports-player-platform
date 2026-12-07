@@ -28,11 +28,15 @@ if (!class_exists('SPP_Frontend')) {
             add_filter('query_vars', [$this, 'register_query_vars'], 1);
             add_action('wp_head', [$this, 'add_seo_metadata'], 5);
             add_filter('document_title_parts', [$this, 'filter_document_title']);
+            add_filter('wp_robots', [$this, 'filter_profile_robots']);
             add_filter('wp_sitemaps_post_types', [$this, 'filter_sitemap_post_types']);
             add_filter('wp_sitemaps_posts_query_args', [$this, 'filter_sitemap_query_args'], 10, 2);
             add_action('template_redirect', [$this, 'handle_events_embed']);
             add_action('parse_request', [$this, 'parse_player_request'], 1);
             add_action('pre_get_posts', [$this, 'maybe_handle_player_query'], 10, 1);
+            add_shortcode('spp_contact_form', [$this, 'render_contact_form']);
+            add_filter('template_include', [$this, 'contact_page_template'], 25);
+            add_action('wp_enqueue_scripts', [$this, 'enqueue_contact_assets'], 12);
             $this->create_articles_post_type();
         }
 
@@ -64,16 +68,44 @@ if (!class_exists('SPP_Frontend')) {
         }
 
         /**
-         * Ensure main archive queries for player/team post types only show published posts.
+         * Restrict platform archives to published, unprotected posts.
          */
         public function maybe_handle_player_query(WP_Query $query): void {
             if (is_admin() || !$query->is_main_query()) {
                 return;
             }
 
-            if ($query->is_post_type_archive(['player', 'team'])) {
+            if ($query->is_post_type_archive(['player', 'team', 'spp_article'])) {
                 $query->set('post_status', 'publish');
                 $query->set('has_password', false);
+            }
+
+            if ($query->is_post_type_archive('spp_article') && !$query->is_feed()) {
+                $query->set('posts_per_page', 9);
+                $query->set('orderby', ['date' => 'DESC', 'ID' => 'DESC']);
+            }
+
+            if ($query->is_category() && !$query->is_feed()) {
+                $query->set('posts_per_page', 8);
+                $query->set('post_status', 'publish');
+                $query->set('has_password', false);
+                $query->set('orderby', ['date' => 'DESC', 'ID' => 'DESC']);
+            }
+
+            if ($query->is_post_type_archive('team')) {
+                $query->set('posts_per_page', 12);
+                $query->set('orderby', ['title' => 'ASC', 'ID' => 'ASC']);
+                $raw_sport = $_GET['spp_team_sport'] ?? $_GET['sport'] ?? '';
+                $sport = is_string($raw_sport) ? sanitize_text_field(wp_unslash($raw_sport)) : '';
+                $query->set('spp_team_sport', $sport);
+                if ($sport !== '') {
+                    $meta_query = [ ['key' => 'sport', 'value' => $sport, 'compare' => '='] ];
+                    $existing = $query->get('meta_query');
+                    if (is_array($existing) && $existing) {
+                        $meta_query[] = $existing;
+                    }
+                    $query->set('meta_query', $meta_query);
+                }
             }
         }
 
@@ -84,6 +116,10 @@ if (!class_exists('SPP_Frontend')) {
          * @return array<string, string>
          */
         public function filter_document_title(array $title): array {
+            $post = get_queried_object();
+            if ($post instanceof WP_Post && $post->post_password !== '' && is_singular(['player', 'team'])) {
+                return $title;
+            }
             if (is_singular('player')) {
                 $post_id  = get_queried_object_id();
                 $sport    = (string) spp_get_player_meta($post_id, 'sport', '');
@@ -105,6 +141,15 @@ if (!class_exists('SPP_Frontend')) {
             }
 
             return $title;
+        }
+
+        /** Keep password-protected player and team profiles out of search indexes. */
+        public function filter_profile_robots(array $robots): array {
+            $post = get_queried_object();
+            if ($post instanceof WP_Post && $post->post_password !== '' && is_singular(['player', 'team'])) {
+                $robots['noindex'] = true;
+            }
+            return $robots;
         }
 
         /**
@@ -140,7 +185,7 @@ if (!class_exists('SPP_Frontend')) {
             }
 
             $post = get_queried_object();
-            if (!$post instanceof WP_Post) {
+            if (!$post instanceof WP_Post || $post->post_status !== 'publish' || $post->post_password !== '') {
                 return;
             }
 
@@ -267,19 +312,141 @@ if (!class_exists('SPP_Frontend')) {
         public function create_articles_post_type(): void {
             register_post_type('spp_article', [
                 'labels' => [
-                    'name' => __('Articles', 'sports-player-platform'),
+                    'name' => __('Blog Posts', 'sports-player-platform'),
                     'singular_name' => __('Article', 'sports-player-platform'),
+                    'menu_name' => __('Blog Posts', 'sports-player-platform'),
+                    'all_items' => __('All Blog Posts', 'sports-player-platform'),
                     'add_new' => __('Add New', 'sports-player-platform'),
-                    'add_new_item' => __('Add New Article', 'sports-player-platform'),
-                    'edit_item' => __('Edit Article', 'sports-player-platform'),
+                    'add_new_item' => __('Add New Blog Post', 'sports-player-platform'),
+                    'edit_item' => __('Edit Blog Post', 'sports-player-platform'),
+                    'view_item' => __('View Blog Post', 'sports-player-platform'),
+                    'search_items' => __('Search Blog Posts', 'sports-player-platform'),
                 ],
                 'public' => true,
-                'show_ui' => true,
-                'show_in_menu' => true,
+                'show_ui' => false,
+                'show_in_menu' => false,
                 'supports' => ['title', 'editor', 'excerpt', 'thumbnail'],
                 'has_archive' => true,
                 'rewrite' => ['slug' => 'articles'],
+				'show_in_rest' => true,
+				'menu_icon' => 'dashicons-welcome-write-blog',
             ]);
+        }
+
+        private function has_contact_shortcode(): bool {
+            $post = get_queried_object();
+            return $post instanceof WP_Post && has_shortcode((string) $post->post_content, 'spp_contact_form');
+        }
+
+        private function is_contact_page(): bool {
+            $page = get_page_by_path('contact');
+            return is_page() && $page instanceof WP_Post && $page->ID === get_queried_object_id() && $this->has_contact_shortcode() && !post_password_required($page);
+        }
+
+        private function is_about_page(): bool {
+            $page = get_page_by_path('about');
+            return is_page() && $page instanceof WP_Post && $page->ID === get_queried_object_id() && !post_password_required($page);
+        }
+
+        private function is_dashboard_page(): bool {
+            $post = get_queried_object();
+            if (!is_page() || !$post instanceof WP_Post) {
+                return false;
+            }
+            $path = (string) get_page_uri($post);
+            return $path === 'dashboard' || str_starts_with($path, 'dashboard/');
+        }
+
+        private function is_info_page(): bool {
+            $post = get_queried_object();
+            return is_page() && $post instanceof WP_Post
+                && in_array($post->post_name, ['blog', 'disclaimer', 'privacy-policy', 'terms-conditions'], true)
+                && !post_password_required($post);
+        }
+
+        public function contact_page_template(string $template): string {
+            if ($this->is_dashboard_page()) {
+                return SPP_PLUGIN_DIR . 'templates/dashboard/page-dashboard.php';
+            }
+            if ($this->is_info_page()) {
+                return SPP_PLUGIN_DIR . 'templates/pages/page-info.php';
+            }
+            if ($this->is_about_page()) {
+                return SPP_PLUGIN_DIR . 'templates/about/page-about.php';
+            }
+
+            return $this->is_contact_page() ? SPP_PLUGIN_DIR . 'templates/contact/page-contact.php' : $template;
+        }
+
+        public function enqueue_contact_assets(): void {
+            $is_about = $this->is_about_page();
+            $is_info = $this->is_info_page();
+            if (!$is_about && !$is_info && !$this->is_contact_page()) {
+                return;
+            }
+
+            $dependencies = [];
+            if (function_exists('amelia_render_home_block')) {
+                wp_enqueue_style('amelia-home', get_theme_file_uri('assets/css/main.css'), [], (string) filemtime(get_theme_file_path('assets/css/main.css')));
+                wp_enqueue_style('amelia-responsive', get_theme_file_uri('assets/css/responsive.css'), ['amelia-home'], wp_get_theme()->get('Version'));
+                wp_enqueue_script('amelia-home', get_theme_file_uri('assets/js/main.js'), [], (string) filemtime(get_theme_file_path('assets/js/main.js')), ['strategy' => 'defer', 'in_footer' => true]);
+                $dependencies[] = 'amelia-responsive';
+            }
+
+            if ($is_info) {
+                wp_enqueue_style('spp-info-page', SPP_PLUGIN_URL . 'assets/css/info-page.css', $dependencies, (string) filemtime(SPP_PLUGIN_DIR . 'assets/css/info-page.css'));
+            } elseif ($is_about) {
+                wp_enqueue_style('spp-about-page', SPP_PLUGIN_URL . 'assets/css/about-page.css', $dependencies, (string) filemtime(SPP_PLUGIN_DIR . 'assets/css/about-page.css'));
+            } else {
+                wp_enqueue_style('spp-contact-page', SPP_PLUGIN_URL . 'assets/css/contact-page.css', $dependencies, (string) filemtime(SPP_PLUGIN_DIR . 'assets/css/contact-page.css'));
+            }
+        }
+
+        public function render_contact_form($atts = []): string {
+            $atts = shortcode_atts([
+                'form_id' => '',
+            ], (array) $atts, 'spp_contact_form');
+
+            $form_id = is_scalar($atts['form_id']) ? absint((string) $atts['form_id']) : 0;
+            $content = '';
+            if ($form_id > 0) {
+                $content = do_shortcode('[contact-form-7 id="' . $form_id . '"]');
+            }
+            if ($content === '') {
+                $content = do_shortcode('[contact-form-7 title="Contact form 1"]');
+            }
+
+            $has_cf7_markup = $content !== '' && strpos($content, '[contact-form-7') === false;
+            if ($has_cf7_markup) {
+                return '<div class="spp-contact-form-wrap">' . $content . '</div>';
+            }
+
+            if (function_exists('amelia_home_fields') && function_exists('amelia_contact_configured')) {
+                $footer = (array) amelia_home_fields('footer');
+                $form = isset($footer['form']) && is_array($footer['form']) ? $footer['form'] : [];
+                if (!amelia_contact_configured($form)) {
+                    $form = [
+                        'enabled' => 1,
+                        'heading' => __('Contact support', 'sports-player-platform'),
+                        'name' => __('Your name', 'sports-player-platform'),
+                        'phone' => __('Phone (optional)', 'sports-player-platform'),
+                        'email' => __('Email address', 'sports-player-platform'),
+                        'message' => __('How can we help?', 'sports-player-platform'),
+                        'submit' => __('Send message', 'sports-player-platform'),
+                        'challenge' => '',
+                        'recipient' => sanitize_email((string) get_option('admin_email')),
+                    ];
+                }
+                ob_start();
+                get_template_part('template-parts/homepage/contact-form', null, [
+                    'form' => $form,
+                    'form_id' => 'spp-contact-form',
+                    'source' => 'spp-contact',
+                ]);
+                return '<div class="spp-contact-form-wrap">' . ob_get_clean() . '</div>';
+            }
+
+            return '<div class="spp-contact-fallback"><p>' . esc_html__('Contact form is not configured yet. Please create a Contact Form 7 form or configure the Amelia footer contact form.', 'sports-player-platform') . '</p></div>';
         }
 
         public function render_events_embed(): string {
