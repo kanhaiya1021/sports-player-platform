@@ -1,0 +1,153 @@
+- generic [ref=f7e3]:
+  - banner [ref=f7e4]:
+    - generic [ref=f7e5]:
+      - link [ref=f7e6] [cursor=pointer]:
+        - /url: http://faast.local/
+        - img "FAAST Sports" [ref=f7e7]
+      - button "Menu" [ref=f7e8] [cursor=pointer]
+  - main [ref=f7e9]:
+    - generic [ref=f7e11]:
+      - paragraph [ref=f7e12]: player profile
+      - heading "SPP Demo Player – Aryan Test" [level=1] [ref=f7e13]
+      - paragraph [ref=f7e14]: Sample cricket profile for testing.
+      - generic [ref=f7e15]:
+        - generic [ref=f7e16]: Cricket
+        - generic [ref=f7e17]: All-rounder
+        - generic [ref=f7e18]: Demo City College
+        - generic [ref=f7e19]: Class of 2027
+      - generic [ref=f7e20]:
+        - link "Recruiting & Contact" [ref=f7e21] [cursor=pointer]:
+          - /url: "#spp-contact"
+        - link "Explore Tournaments" [ref=f7e22] [cursor=pointer]:
+          - /url: http://faast.local/#tournaments
+    - generic [ref=f7e24]:
+      - generic [ref=f7e25]:
+        - paragraph [ref=f7e26]: athletic profile
+        - heading "THE DETAILS THAT DEFINE THE GAME" [level=2] [ref=f7e27]
+      - generic [ref=f7e28]:
+        - article [ref=f7e29]:
+          - heading "Sport" [level=3] [ref=f7e30]
+          - paragraph [ref=f7e31]: Cricket
+        - article [ref=f7e32]:
+          - heading "Position" [level=3] [ref=f7e33]
+          - paragraph [ref=f7e34]: All-rounder
+        - article [ref=f7e35]:
+          - heading "Height" [level=3] [ref=f7e36]
+          - paragraph [ref=f7e37]: 178.5 cm
+        - article [ref=f7e38]:
+          - heading "Weight" [level=3] [ref=f7e39]
+          - paragraph [ref=f7e40]: 71.2 kg
+        - article [ref=f7e41]:
+          - heading "School / Club" [level=3] [ref=f7e42]
+          - paragraph [ref=f7e43]: Demo City College
+        - article [ref=f7e44]:
+          - heading "Grad Year" [level=3] [ref=f7e45]
+          - paragraph [ref=f7e46]: "2027"
+        - article [ref=f7e47]:
+          - heading "Location" [level=3] [ref=f7e48]
+          - paragraph [ref=f7e49]: Bengaluru, Karnataka, India
+    - generic [ref=f7e51]:
+      - generic [ref=f7e52]:
+        - paragraph [ref=f7e53]: about the athlete
+        - heading "GET TO KNOW THE PLAYER" [level=2] [ref=f7e54]
+      - generic [ref=f7e55]:
+        - img "SPP Demo Player – Aryan Test" [ref=f7e56]
+        - paragraph [ref=f7e58]: Fictional demo profile for testing the player editor. Right-handed cricket all-rounder and medium-pace bowler. This sample includes both a featured image and gallery images.
+    - generic [ref=f7e60]:
+      - generic [ref=f7e61]:
+        - paragraph [ref=f7e62]: game film
+        - heading "HIGHLIGHT VIDEO" [level=2] [ref=f7e63]
+      - generic [ref=f7e65]:
+        - paragraph [ref=f7e66]: https://example.com/demo-player/highlights
+        - link "Watch highlights" [ref=f7e67] [cursor=pointer]:
+          - /url: https://example.com/demo-player/highlights
+    - generic [ref=f7e69]:
+      - generic [ref=f7e70]:
+        - paragraph [ref=f7e71]: moments on court
+        - heading "PHOTO GALLERY" [level=2] [ref=f7e72]
+      - generic [ref=f7e73]:
+        - img "SPP Demo Player – Aryan Test" [ref=f7e74]
+        - img "SPP Demo Player – Aryan Test" [ref=f7e75]
+    - generic [ref=f7e77]:
+      - generic [ref=f7e78]:
+        - paragraph [ref=f7e79]: in the classroom
+        - heading "ACADEMIC INFO & AWARDS" [level=2] [ref=f7e80]
+      - generic [ref=f7e81]:
+        - generic [ref=f7e82]:
+          - strong [ref=f7e83]: GPA
+          - paragraph [ref=f7e84]: 3.6 / 4.0
+        - generic [ref=f7e85]:
+          - strong [ref=f7e86]: SAT / ACT
+          - paragraph [ref=f7e87]: SAT 1250 (sample score)
+        - generic [ref=f7e88]:
+          - strong [ref=f7e89]: Awards
+          - paragraph [ref=f7e90]: Demo League All-Rounder Award, 2025
+    - generic [ref=f7e92]:
+      - generic [ref=f7e93]:
+        - paragraph [ref=f7e94]: take the next step
+        - heading "CONNECT WITH THIS ATHLETE" [level=2] [ref=f7e95]
+        - paragraph [ref=f7e96]: Recruiting tools and contact details are available to eligible members.
+      - generic [ref=f7e97]:
+        - generic [ref=f7e98]:
+          - heading "Recruiting contact" [level=3] [ref=f7e99]
+          - paragraph [ref=f7e100]: Recruiting contacts are available to paid Coach and Parent accounts.
+          - link "View plans" [ref=f7e101] [cursor=pointer]:
+            - /url: http://faast.local/pricing/
+        - generic [ref=f7e102]:
+          - heading "Recruiting actions" [level=3] [ref=f7e103]
+          - link "Sign in to recruit" [ref=f7e105] [cursor=pointer]:
+            - /url: http://faast.local/login/
+  - contentinfo [ref=f7e106]:
+    - generic [ref=f7e109]:
+      - generic [ref=f7e110]:
+        - generic [ref=f7e111]:
+          - img "FAAST Sports" [ref=f7e113]
+          - img "TBR Eastside" [ref=f7e115]
+        - paragraph [ref=f7e116]: FAAST & TBR Eastside offer baseball, softball, basketball, and lacrosse travel tournaments for community & school-based teams. Our goal is to provide quality tournaments at affordable rates to AA to Youth League All-star level teams in baseball. In basketball, our tournaments are primarily for school-based travel (not AAU) teams – we also run AAU divisions in the fall, spring and summer.
+        - generic [ref=f7e117]:
+          - generic [ref=f7e118]:
+            - heading "Useful Links" [level=2] [ref=f7e119]
+            - list [ref=f7e120]:
+              - listitem [ref=f7e121]: Blog
+              - listitem [ref=f7e122]: Disclaimer
+              - listitem [ref=f7e123]: Privacy Policy
+              - listitem [ref=f7e124]: Terms & Conditions
+          - generic [ref=f7e125]:
+            - heading "Contact Us Today" [level=2] [ref=f7e126]
+            - list [ref=f7e128]:
+              - listitem [ref=f7e129]:
+                - link "+ 734-368-3330" [ref=f7e131] [cursor=pointer]:
+                  - /url: tel:+17343683330
+              - listitem [ref=f7e132]:
+                - link "faastsports@gmail.com" [ref=f7e134] [cursor=pointer]:
+                  - /url: mailto:faastsports@gmail.com
+              - listitem [ref=f7e135]:
+                - generic [ref=f7e137]: "5329 72 Ave SE #58, Calgary, AB T2C 4X6"
+          - generic [ref=f7e138]:
+            - heading "Social Connect" [level=2] [ref=f7e139]
+            - list [ref=f7e140]:
+              - listitem [ref=f7e141]:
+                - generic [ref=f7e142]: LinkedIn
+              - listitem [ref=f7e144]:
+                - generic [ref=f7e145]: Facebook
+              - listitem [ref=f7e147]:
+                - generic [ref=f7e148]: Instagram
+        - paragraph [ref=f7e150]: © 2021 - FAAST SPORTS. Design by Serene Mktg.
+      - generic [ref=f7e151]:
+        - heading "Send Us a Message" [level=2] [ref=f7e152]
+        - generic [ref=f7e153]:
+          - generic [aria-hidden] [ref=f7e154]:
+            - text: Leave this field empty
+            - textbox [ref=f7e155]
+          - generic [ref=f7e156]: Full Name
+          - textbox "Full Name" [ref=f7e157]
+          - generic [ref=f7e158]: Phone
+          - textbox "Phone" [ref=f7e159]
+          - generic [ref=f7e160]: Email Address
+          - textbox "Email Address" [ref=f7e161]
+          - generic [ref=f7e162]: Message
+          - textbox "Message" [ref=f7e163]
+          - generic [ref=f7e164] [cursor=pointer]:
+            - checkbox "I'm not a robot" [ref=f7e165]
+            - generic [ref=f7e166]: I'm not a robot
+          - button "Submit" [ref=f7e167] [cursor=pointer]

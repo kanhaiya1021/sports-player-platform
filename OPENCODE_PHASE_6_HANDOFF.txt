@@ -1,0 +1,34 @@
+Sports Player Platform | Phase 6 handoff
+
+Objective
+
+Restore the public Rankings page on Faast and verify that visitors can select a ranking category and open a ranked player's public profile.
+
+Current behavior
+
+- On http://faast.local, /players/ and /teams/ return HTTP 200. /rankings/ returns HTTP 404.
+- The plugin already has a rankings shortcode and a public rankings template. The rankings rewrite resolves to a WordPress page, and the page installer currently omits the rankings slug.
+- A separate directory issue is already reproduced. The AJAX form sends grad_year and ranking, but its handler consumes graduation range fields and does not use the ranking category. Keep directory changes outside this OpenCode assignment.
+
+OpenCode assignment
+
+1. Trace the Rankings request and the page installer. Start with modules/core/class-spp-pages.php, public/class-spp-public.php, and spp/rankings.php. Determine which rankings shortcode and template the route actually uses.
+2. Fix the Rankings route on new and existing single-site installations using the existing WordPress page lifecycle. Ensure an installation already running the current page provisioner can receive the new page. Preserve existing page IDs, content, and status. Keep any existing shortcode placements working and avoid relying on a manual permalink save.
+3. Verify the existing category selector, rankings results, and profile links. Fix small issues found on that path where necessary for the flow. The plain-permalink category form must retain page routing. Confirm that only active categories and published, non-password-protected player posts appear in public results. Keep existing empty-state behavior usable when there is no ranking data.
+4. Run PHP syntax checks for each changed file. Check /rankings/ on Faast if available and verify category selection with existing data or a disposable WordPress fixture. Cover an existing installation, a reused Rankings page, and a new installation where practical. Check the route under pretty and plain permalinks. Report any checks you could not complete and the reason.
+
+Scope
+
+- Keep implementation changes limited to rankings and the page lifecycle. Reuse the existing shortcode and UI. Directory filters, sorting, pagination, redesign, and recruiting belong to the next assignments.
+- Keep Faast data intact. Use a disposable fixture for test players, categories, ranking rows, or permalink changes. The plugin may provision its intended Rankings page through its normal admin lifecycle.
+- This workspace has no Git metadata. Report the exact files changed and the verification results. Keep unrelated local files as they are.
+
+Next assignments after the rankings handoff
+
+- Codex follow-up: connect archive and AJAX filtering for Graduation Year and Ranking, then verify location, height, sorting, and pagination with multiple pages of results. Check URL state and the normal page-load fallback.
+- Phase 6 review: verify player profiles and team rosters using existing data. Check the approved player flow and existing paid contact access.
+- Phase 7 review: exercise Coach Add to List, per-player notes, and CSV export. Validate account ownership and plan access.
+
+Completion report
+
+Summarize the root cause, implementation, files changed, and observed results. Include the exact local route tested and any remaining gap. Return your OpenCode session ID if available.

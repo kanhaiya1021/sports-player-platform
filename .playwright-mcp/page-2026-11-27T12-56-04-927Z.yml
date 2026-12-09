@@ -1,0 +1,292 @@
+- generic [ref=f12e3]:
+  - banner [ref=f12e4]:
+    - generic [ref=f12e5]:
+      - link [ref=f12e6] [cursor=pointer]:
+        - /url: http://faast.local/
+        - img "FAAST Sports" [ref=f12e7]
+      - navigation "Primary navigation" [ref=f12e8]:
+        - list [ref=f12e9]:
+          - listitem [ref=f12e10]:
+            - link "Home" [ref=f12e11] [cursor=pointer]:
+              - /url: http://faast.local/
+          - listitem [ref=f12e12]:
+            - link "About" [ref=f12e13] [cursor=pointer]:
+              - /url: http://faast.local/#about
+          - listitem [ref=f12e14]:
+            - link "Tournaments" [ref=f12e15] [cursor=pointer]:
+              - /url: http://faast.local/#tournaments
+          - listitem [ref=f12e16]:
+            - link "Pricing" [ref=f12e17] [cursor=pointer]:
+              - /url: http://faast.local/#pricing
+          - listitem [ref=f12e18]:
+            - link "Players" [ref=f12e19] [cursor=pointer]:
+              - /url: http://faast.local/#players
+          - listitem [ref=f12e20]:
+            - link "Coaches" [ref=f12e21] [cursor=pointer]:
+              - /url: http://faast.local/#coaches
+        - generic [ref=f12e22]:
+          - link "Sign-in" [ref=f12e23] [cursor=pointer]:
+            - /url: http://faast.local/login/
+          - link "Contact" [ref=f12e24] [cursor=pointer]:
+            - /url: http://faast.local/#contact
+  - main [ref=f12e25]:
+    - generic [ref=f12e27]:
+      - paragraph [ref=f12e28]: player profile
+      - heading "SPP Demo Player – Aryan Test" [level=1] [ref=f12e29]
+      - paragraph [ref=f12e30]: "Fictional all-rounder sample: 368 runs and 16 wickets in the 2025/26 season."
+      - generic [ref=f12e31]:
+        - generic [ref=f12e32]: Cricket
+        - generic [ref=f12e33]: All-rounder
+        - generic [ref=f12e34]: "#07"
+        - generic [ref=f12e35]: Demo City Cricket Club
+        - generic [ref=f12e36]: Class of 2027
+        - generic [ref=f12e37]: Open to offers
+      - generic [ref=f12e38]:
+        - link "Recruiting & Contact" [ref=f12e39] [cursor=pointer]:
+          - /url: "#spp-contact"
+        - link "Explore Tournaments" [ref=f12e40] [cursor=pointer]:
+          - /url: http://faast.local/#tournaments
+    - generic [ref=f12e42]:
+      - generic [ref=f12e43]:
+        - paragraph [ref=f12e44]: athletic profile
+        - heading "THE DETAILS THAT DEFINE THE GAME" [level=2] [ref=f12e45]
+      - generic [ref=f12e46]:
+        - article [ref=f12e47]:
+          - heading "Sport" [level=3] [ref=f12e48]
+          - paragraph [ref=f12e49]: Cricket
+        - article [ref=f12e50]:
+          - heading "Position" [level=3] [ref=f12e51]
+          - paragraph [ref=f12e52]: All-rounder
+        - article [ref=f12e53]:
+          - heading "Secondary Role" [level=3] [ref=f12e54]
+          - paragraph [ref=f12e55]: Middle-order batter
+        - article [ref=f12e56]:
+          - heading "Height" [level=3] [ref=f12e57]
+          - paragraph [ref=f12e58]: 178.5 cm
+        - article [ref=f12e59]:
+          - heading "Weight" [level=3] [ref=f12e60]
+          - paragraph [ref=f12e61]: 71.2 kg
+        - article [ref=f12e62]:
+          - heading "Jersey" [level=3] [ref=f12e63]
+          - paragraph [ref=f12e64]: "#07"
+        - article [ref=f12e65]:
+          - heading "Club / Team" [level=3] [ref=f12e66]
+          - paragraph [ref=f12e67]: Demo City Cricket Club
+        - article [ref=f12e68]:
+          - heading "School / College" [level=3] [ref=f12e69]
+          - paragraph [ref=f12e70]: Demo City College
+        - article [ref=f12e71]:
+          - heading "Grad Year" [level=3] [ref=f12e72]
+          - paragraph [ref=f12e73]: Class of 2027
+        - article [ref=f12e74]:
+          - heading "Location" [level=3] [ref=f12e75]
+          - paragraph [ref=f12e76]: Bengaluru, Karnataka, India
+        - article [ref=f12e77]:
+          - heading "Dominant Side" [level=3] [ref=f12e78]
+          - paragraph [ref=f12e79]: Right
+        - article [ref=f12e80]:
+          - heading "Age" [level=3] [ref=f12e81]
+          - paragraph [ref=f12e82]: 22 years
+    - generic [ref=f12e84]:
+      - generic [ref=f12e85]:
+        - paragraph [ref=f12e86]: season by season
+        - heading "CAREER NUMBERS THAT MATTER" [level=2] [ref=f12e87]
+        - paragraph [ref=f12e88]: A fictional statistical history used to demonstrate the profile layout.
+      - generic [ref=f12e89]:
+        - paragraph [ref=f12e92]: "2025/26: 14 matches, 368 runs @ 26.28, 16 wickets @ 21.75"
+        - paragraph [ref=f12e95]: "2024/25: 12 matches, 292 runs @ 24.33, 13 wickets @ 23.10"
+        - paragraph [ref=f12e98]: "2023/24: 10 matches, 214 runs @ 21.40, 9 wickets @ 26.60"
+      - table [ref=f12e100]:
+        - rowgroup [ref=f12e101]:
+          - row [ref=f12e102]:
+            - columnheader "Season" [ref=f12e103]
+            - columnheader "Competition" [ref=f12e104]
+            - columnheader "Matches" [ref=f12e105]
+            - columnheader "Runs" [ref=f12e106]
+            - columnheader "Wickets" [ref=f12e107]
+        - rowgroup [ref=f12e108]:
+          - row [ref=f12e109]:
+            - cell "2025/26" [ref=f12e110]
+            - cell "Demo City League" [ref=f12e111]
+            - cell "14" [ref=f12e112]
+            - cell "368" [ref=f12e113]
+            - cell "16" [ref=f12e114]
+          - row [ref=f12e115]:
+            - cell "2025/26" [ref=f12e116]
+            - cell "College T20 Cup" [ref=f12e117]
+            - cell "8" [ref=f12e118]
+            - cell "214" [ref=f12e119]
+            - cell "9" [ref=f12e120]
+          - row [ref=f12e121]:
+            - cell "2024/25" [ref=f12e122]
+            - cell "Demo City League" [ref=f12e123]
+            - cell "12" [ref=f12e124]
+            - cell "292" [ref=f12e125]
+            - cell "13" [ref=f12e126]
+    - generic [ref=f12e128]:
+      - generic [ref=f12e129]:
+        - paragraph [ref=f12e130]: about the athlete
+        - heading "GET TO KNOW THE PLAYER" [level=2] [ref=f12e131]
+      - generic [ref=f12e132]:
+        - img "SPP Demo Player – Aryan Test" [ref=f12e133]
+        - generic [ref=f12e134]:
+          - paragraph [ref=f12e135]: Aryan is a fictional cricket all-rounder created to show how a fully populated player profile looks inside the FAAST design system. He contributes with the bat in the middle order and keeps things tight with the ball at the death.
+          - paragraph [ref=f12e136]:
+            - text: In the 2025/26 season he scored
+            - strong [ref=f12e137]: 368 runs at an average of 26.28
+            - text: and picked up
+            - strong [ref=f12e138]: 16 wickets at 21.75
+            - text: across 14 matches for Demo City Cricket Club. His best bowling figures of 4/22 came in the season finale against a strong college side.
+          - paragraph [ref=f12e139]: Away from the game, Aryan balances cricket with a full academic load at Demo City College and mentors younger players in the club's development squad. This profile is sample data only — edit the player in the dashboard to replace it with real details.
+    - generic [ref=f12e141]:
+      - generic [ref=f12e142]:
+        - paragraph [ref=f12e143]: game film
+        - heading "HIGHLIGHT VIDEO" [level=2] [ref=f12e144]
+      - generic [ref=f12e145]:
+        - generic [ref=f12e146]:
+          - generic [aria-hidden] [ref=f12e147]: ▶
+          - generic [ref=f12e148]:
+            - strong [ref=f12e149]: Season Highlights 2025/26
+            - generic [ref=f12e150]: 03:42 · Cricket / All-rounder
+        - link "Watch the player highlights" [ref=f12e151] [cursor=pointer]:
+          - /url: https://example.com/demo-player/highlights
+    - generic [ref=f12e153]:
+      - generic [ref=f12e154]:
+        - paragraph [ref=f12e155]: moments on court
+        - heading "PHOTO GALLERY" [level=2] [ref=f12e156]
+      - generic [ref=f12e157]:
+        - img "SPP Demo Player – Aryan Test" [ref=f12e158]
+        - img "SPP Demo Player – Aryan Test" [ref=f12e159]
+        - img "SPP Demo Player – Aryan Test" [ref=f12e160]
+        - img "SPP Demo Player – Aryan Test" [ref=f12e161]
+        - img "SPP Demo Player – Aryan Test" [ref=f12e162]
+        - img "SPP Demo Player – Aryan Test" [ref=f12e163]
+        - img "SPP Demo Player – Aryan Test" [ref=f12e164]
+        - img "SPP Demo Player – Aryan Test" [ref=f12e165]
+    - generic [ref=f12e167]:
+      - generic [ref=f12e168]:
+        - paragraph [ref=f12e169]: in the classroom
+        - heading "ACADEMIC INFO & AWARDS" [level=2] [ref=f12e170]
+      - generic [ref=f12e171]:
+        - generic [ref=f12e172]:
+          - strong [ref=f12e173]: School / College
+          - paragraph [ref=f12e174]: Demo City College
+        - generic [ref=f12e175]:
+          - strong [ref=f12e176]: Graduation
+          - paragraph [ref=f12e177]: Class of 2027
+        - generic [ref=f12e178]:
+          - strong [ref=f12e179]: GPA
+          - paragraph [ref=f12e180]: 3.6 / 4.0
+        - generic [ref=f12e181]:
+          - strong [ref=f12e182]: SAT / ACT
+          - paragraph [ref=f12e183]: SAT 1250 (sample score)
+        - generic [ref=f12e184]:
+          - strong [ref=f12e185]: Awards & Achievements
+          - list [ref=f12e186]:
+            - listitem [ref=f12e187]: ▪ Demo League All-Rounder Award, 2025
+            - listitem [ref=f12e188]: ▪ Best Player - City T20 Cup, 2025
+            - listitem [ref=f12e189]: ▪ Highest Run Scorer - College League, 2024
+    - generic [ref=f12e191]:
+      - generic [ref=f12e192]:
+        - paragraph [ref=f12e193]: the road so far
+        - heading "BUILT ONE SEASON AT A TIME" [level=2] [ref=f12e194]
+      - list [ref=f12e195]:
+        - listitem [ref=f12e196]:
+          - generic [ref=f12e198]:
+            - text: "01"
+            - heading "Built the foundation" [level=3] [ref=f12e199]
+            - paragraph [ref=f12e200]: Started in the club academy, learning the basics of line-and-length bowling and patient batting in the middle order.
+        - listitem [ref=f12e201]:
+          - generic [ref=f12e203]:
+            - text: "02"
+            - heading "Earned a first-team spot" [level=3] [ref=f12e204]
+            - paragraph [ref=f12e205]: Promoted to the senior side in 2023/24 and finished the season with 214 runs and nine wickets.
+        - listitem [ref=f12e206]:
+          - generic [ref=f12e208]:
+            - text: "03"
+            - heading "Ready for the next level" [level=3] [ref=f12e209]
+            - paragraph [ref=f12e210]: Now looking to test his game against stronger competition and connect with university and club programmes.
+    - generic [ref=f12e213]:
+      - generic [aria-hidden] [ref=f12e214]: “
+      - blockquote [ref=f12e215]: Aryan does the unglamorous work that wins tight games. He keeps the ball in the corridor, then finds a way with the bat when the pressure is on. Every coach in the league knows what he brings to a side.
+      - generic [ref=f12e216]: Demo Coach · Demo City Cricket Club
+    - generic [ref=f12e218]:
+      - generic [ref=f12e219]:
+        - paragraph [ref=f12e220]: take the next step
+        - heading "CONNECT WITH THIS ATHLETE" [level=2] [ref=f12e221]
+        - paragraph [ref=f12e222]: Recruiting tools and contact details are available to eligible members.
+        - generic [ref=f12e223]:
+          - generic [ref=f12e224]: Open to offers
+          - generic [ref=f12e225]: Bengaluru, Karnataka
+          - generic [ref=f12e226]: University / Club
+        - paragraph [ref=f12e227]: Open to fictional university and club cricket programmes for the 2026/27 season.
+      - generic [ref=f12e228]:
+        - generic [ref=f12e229]:
+          - heading "Recruiting contact" [level=3] [ref=f12e230]
+          - paragraph [ref=f12e231]: Recruiting contacts are available to paid Coach and Parent accounts.
+          - link "View plans" [ref=f12e232] [cursor=pointer]:
+            - /url: http://faast.local/pricing/
+        - generic [ref=f12e233]:
+          - heading "Recruiting actions" [level=3] [ref=f12e234]
+          - generic [ref=f12e235]:
+            - link "Sign in to recruit" [ref=f12e236] [cursor=pointer]:
+              - /url: http://faast.local/login/
+            - generic [ref=f12e237]:
+              - link "www.instagram.com" [ref=f12e238] [cursor=pointer]:
+                - /url: https://www.instagram.com/
+              - link "www.linkedin.com" [ref=f12e239] [cursor=pointer]:
+                - /url: https://www.linkedin.com/
+  - contentinfo [ref=f12e240]:
+    - generic [ref=f12e243]:
+      - generic [ref=f12e244]:
+        - generic [ref=f12e245]:
+          - img "FAAST Sports" [ref=f12e247]
+          - img "TBR Eastside" [ref=f12e249]
+        - paragraph [ref=f12e250]: FAAST & TBR Eastside offer baseball, softball, basketball, and lacrosse travel tournaments for community & school-based teams. Our goal is to provide quality tournaments at affordable rates to AA to Youth League All-star level teams in baseball. In basketball, our tournaments are primarily for school-based travel (not AAU) teams – we also run AAU divisions in the fall, spring and summer.
+        - generic [ref=f12e251]:
+          - generic [ref=f12e252]:
+            - heading "Useful Links" [level=2] [ref=f12e253]
+            - list [ref=f12e254]:
+              - listitem [ref=f12e255]: Blog
+              - listitem [ref=f12e256]: Disclaimer
+              - listitem [ref=f12e257]: Privacy Policy
+              - listitem [ref=f12e258]: Terms & Conditions
+          - generic [ref=f12e259]:
+            - heading "Contact Us Today" [level=2] [ref=f12e260]
+            - list [ref=f12e262]:
+              - listitem [ref=f12e263]:
+                - link "+ 734-368-3330" [ref=f12e265] [cursor=pointer]:
+                  - /url: tel:+17343683330
+              - listitem [ref=f12e266]:
+                - link "faastsports@gmail.com" [ref=f12e268] [cursor=pointer]:
+                  - /url: mailto:faastsports@gmail.com
+              - listitem [ref=f12e269]:
+                - generic [ref=f12e271]: "5329 72 Ave SE #58, Calgary, AB T2C 4X6"
+          - generic [ref=f12e272]:
+            - heading "Social Connect" [level=2] [ref=f12e273]
+            - list [ref=f12e274]:
+              - listitem [ref=f12e275]:
+                - generic [ref=f12e276]: LinkedIn
+              - listitem [ref=f12e278]:
+                - generic [ref=f12e279]: Facebook
+              - listitem [ref=f12e281]:
+                - generic [ref=f12e282]: Instagram
+        - paragraph [ref=f12e284]: © 2021 - FAAST SPORTS. Design by Serene Mktg.
+      - generic [ref=f12e285]:
+        - heading "Send Us a Message" [level=2] [ref=f12e286]
+        - generic [ref=f12e287]:
+          - generic [aria-hidden] [ref=f12e288]:
+            - text: Leave this field empty
+            - textbox [ref=f12e289]
+          - generic [ref=f12e290]: Full Name
+          - textbox "Full Name" [ref=f12e291]
+          - generic [ref=f12e292]: Phone
+          - textbox "Phone" [ref=f12e293]
+          - generic [ref=f12e294]: Email Address
+          - textbox "Email Address" [ref=f12e295]
+          - generic [ref=f12e296]: Message
+          - textbox "Message" [ref=f12e297]
+          - generic [ref=f12e298] [cursor=pointer]:
+            - checkbox "I'm not a robot" [ref=f12e299]
+            - generic [ref=f12e300]: I'm not a robot
+          - button "Submit" [ref=f12e301] [cursor=pointer]

@@ -1,0 +1,173 @@
+- generic [ref=f2e3]:
+  - banner [ref=f2e4]:
+    - generic [ref=f2e5]:
+      - link [ref=f2e6] [cursor=pointer]:
+        - /url: http://faast.local/
+        - img "FAAST Sports" [ref=f2e7]
+      - navigation "Primary navigation" [ref=f2e8]:
+        - list [ref=f2e9]:
+          - listitem [ref=f2e10]:
+            - link "Home" [ref=f2e11] [cursor=pointer]:
+              - /url: http://faast.local/
+          - listitem [ref=f2e12]:
+            - link "About" [ref=f2e13] [cursor=pointer]:
+              - /url: "#about"
+          - listitem [ref=f2e14]:
+            - link "Tournaments" [ref=f2e15] [cursor=pointer]:
+              - /url: "#tournaments"
+          - listitem [ref=f2e16]:
+            - link "Pricing" [ref=f2e17] [cursor=pointer]:
+              - /url: "#pricing"
+          - listitem [ref=f2e18]:
+            - link "Players" [ref=f2e19] [cursor=pointer]:
+              - /url: "#players"
+          - listitem [ref=f2e20]:
+            - link "Coaches" [ref=f2e21] [cursor=pointer]:
+              - /url: "#coaches"
+        - generic [ref=f2e22]:
+          - link "Sign-in" [ref=f2e23] [cursor=pointer]:
+            - /url: http://faast.local/login/
+          - link "Contact" [ref=f2e24] [cursor=pointer]:
+            - /url: "#contact"
+  - main [ref=f2e25]:
+    - generic [ref=f2e27]:
+      - paragraph [ref=f2e28]: player profile
+      - heading "SPP Demo Player – Aryan Test" [level=1] [ref=f2e29]
+      - paragraph [ref=f2e30]: Sample cricket profile for testing.
+      - generic [ref=f2e31]: Cricket All-rounder Demo City College Class of 2027
+      - generic [ref=f2e32]:
+        - link "Recruiting & Contact" [ref=f2e33] [cursor=pointer]:
+          - /url: "#spp-contact"
+        - link "Explore Tournaments" [ref=f2e34] [cursor=pointer]:
+          - /url: http://faast.local/#tournaments
+    - generic [ref=f2e36]:
+      - generic [ref=f2e37]:
+        - paragraph [ref=f2e38]: athletic profile
+        - heading "THE DETAILS THAT DEFINE THE GAME" [level=2] [ref=f2e39]
+      - generic [ref=f2e40]:
+        - article [ref=f2e41]:
+          - heading "Sport" [level=3] [ref=f2e42]
+          - paragraph [ref=f2e43]: Cricket
+        - article [ref=f2e44]:
+          - heading "Position" [level=3] [ref=f2e45]
+          - paragraph [ref=f2e46]: All-rounder
+        - article [ref=f2e47]:
+          - heading "Height" [level=3] [ref=f2e48]
+          - paragraph [ref=f2e49]: 178.5 cm
+        - article [ref=f2e50]:
+          - heading "Weight" [level=3] [ref=f2e51]
+          - paragraph [ref=f2e52]: 71.2 kg
+        - article [ref=f2e53]:
+          - heading "School / Club" [level=3] [ref=f2e54]
+          - paragraph [ref=f2e55]: Demo City College
+        - article [ref=f2e56]:
+          - heading "Grad Year" [level=3] [ref=f2e57]
+          - paragraph [ref=f2e58]: "2027"
+        - article [ref=f2e59]:
+          - heading "Location" [level=3] [ref=f2e60]
+          - paragraph [ref=f2e61]: Bengaluru, Karnataka, India
+    - generic [ref=f2e63]:
+      - generic [ref=f2e64]:
+        - paragraph [ref=f2e65]: about the athlete
+        - heading "GET TO KNOW THE PLAYER" [level=2] [ref=f2e66]
+      - generic [ref=f2e67]:
+        - img "SPP Demo Player – Aryan Test" [ref=f2e68]
+        - paragraph [ref=f2e70]: Fictional demo profile for testing the player editor. Right-handed cricket all-rounder and medium-pace bowler. This sample includes both a featured image and gallery images.
+    - generic [ref=f2e72]:
+      - generic [ref=f2e73]:
+        - paragraph [ref=f2e74]: game film
+        - heading "HIGHLIGHT VIDEO" [level=2] [ref=f2e75]
+      - generic [ref=f2e77]:
+        - paragraph [ref=f2e78]: https://example.com/demo-player/highlights
+        - link "Watch highlights" [ref=f2e79] [cursor=pointer]:
+          - /url: https://example.com/demo-player/highlights
+    - generic [ref=f2e81]:
+      - generic [ref=f2e82]:
+        - paragraph [ref=f2e83]: moments on court
+        - heading "PHOTO GALLERY" [level=2] [ref=f2e84]
+      - generic [ref=f2e85]:
+        - img "SPP Demo Player – Aryan Test" [ref=f2e86]
+        - img "SPP Demo Player – Aryan Test" [ref=f2e87]
+    - generic [ref=f2e89]:
+      - generic [ref=f2e90]:
+        - paragraph [ref=f2e91]: in the classroom
+        - heading "ACADEMIC INFO & AWARDS" [level=2] [ref=f2e92]
+      - generic [ref=f2e93]:
+        - generic [ref=f2e94]:
+          - strong [ref=f2e95]: GPA
+          - paragraph [ref=f2e96]: 3.6 / 4.0
+        - generic [ref=f2e97]:
+          - strong [ref=f2e98]: SAT / ACT
+          - paragraph [ref=f2e99]: SAT 1250 (sample score)
+        - generic [ref=f2e100]:
+          - strong [ref=f2e101]: Awards
+          - paragraph [ref=f2e102]: Demo League All-Rounder Award, 2025
+    - generic [ref=f2e104]:
+      - generic [ref=f2e105]:
+        - paragraph [ref=f2e106]: take the next step
+        - heading "CONNECT WITH THIS ATHLETE" [level=2] [ref=f2e107]
+        - paragraph [ref=f2e108]: Recruiting tools and contact details are available to eligible members.
+      - generic [ref=f2e109]:
+        - generic [ref=f2e110]:
+          - heading "Recruiting contact" [level=3] [ref=f2e111]
+          - paragraph [ref=f2e112]: Recruiting contacts are available to paid Coach and Parent accounts.
+          - link "View plans" [ref=f2e113] [cursor=pointer]:
+            - /url: http://faast.local/pricing/
+        - generic [ref=f2e114]:
+          - heading "Recruiting actions" [level=3] [ref=f2e115]
+          - link "Sign in to recruit" [ref=f2e117] [cursor=pointer]:
+            - /url: http://faast.local/login/
+  - contentinfo [ref=f2e118]:
+    - generic [ref=f2e121]:
+      - generic [ref=f2e122]:
+        - generic [ref=f2e123]:
+          - img "FAAST Sports" [ref=f2e125]
+          - img "TBR Eastside" [ref=f2e127]
+        - paragraph [ref=f2e128]: FAAST & TBR Eastside offer baseball, softball, basketball, and lacrosse travel tournaments for community & school-based teams. Our goal is to provide quality tournaments at affordable rates to AA to Youth League All-star level teams in baseball. In basketball, our tournaments are primarily for school-based travel (not AAU) teams – we also run AAU divisions in the fall, spring and summer.
+        - generic [ref=f2e129]:
+          - generic [ref=f2e130]:
+            - heading "Useful Links" [level=2] [ref=f2e131]
+            - list [ref=f2e132]:
+              - listitem [ref=f2e133]: Blog
+              - listitem [ref=f2e134]: Disclaimer
+              - listitem [ref=f2e135]: Privacy Policy
+              - listitem [ref=f2e136]: Terms & Conditions
+          - generic [ref=f2e137]:
+            - heading "Contact Us Today" [level=2] [ref=f2e138]
+            - list [ref=f2e140]:
+              - listitem [ref=f2e141]:
+                - link "+ 734-368-3330" [ref=f2e143] [cursor=pointer]:
+                  - /url: tel:+17343683330
+              - listitem [ref=f2e144]:
+                - link "faastsports@gmail.com" [ref=f2e146] [cursor=pointer]:
+                  - /url: mailto:faastsports@gmail.com
+              - listitem [ref=f2e147]:
+                - generic [ref=f2e149]: "5329 72 Ave SE #58, Calgary, AB T2C 4X6"
+          - generic [ref=f2e150]:
+            - heading "Social Connect" [level=2] [ref=f2e151]
+            - list [ref=f2e152]:
+              - listitem [ref=f2e153]:
+                - generic [ref=f2e154]: LinkedIn
+              - listitem [ref=f2e156]:
+                - generic [ref=f2e157]: Facebook
+              - listitem [ref=f2e159]:
+                - generic [ref=f2e160]: Instagram
+        - paragraph [ref=f2e162]: © 2021 - FAAST SPORTS. Design by Serene Mktg.
+      - generic [ref=f2e163]:
+        - heading "Send Us a Message" [level=2] [ref=f2e164]
+        - generic [ref=f2e165]:
+          - generic [aria-hidden] [ref=f2e166]:
+            - text: Leave this field empty
+            - textbox [ref=f2e167]
+          - generic [ref=f2e168]: Full Name
+          - textbox "Full Name" [ref=f2e169]
+          - generic [ref=f2e170]: Phone
+          - textbox "Phone" [ref=f2e171]
+          - generic [ref=f2e172]: Email Address
+          - textbox "Email Address" [ref=f2e173]
+          - generic [ref=f2e174]: Message
+          - textbox "Message" [ref=f2e175]
+          - generic [ref=f2e176] [cursor=pointer]:
+            - checkbox "I'm not a robot" [ref=f2e177]
+            - generic [ref=f2e178]: I'm not a robot
+          - button "Submit" [ref=f2e179] [cursor=pointer]

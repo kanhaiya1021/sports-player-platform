@@ -1,0 +1,57 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - heading [level=1] [ref=e5]:
+      - link "Faast" [ref=e6] [cursor=pointer]:
+        - /url: http://faast.local/
+  - separator [ref=e7]
+  - main [ref=e8]:
+    - generic [ref=e11]:
+      - heading "SPP Demo Player – Aryan Test" [level=1] [ref=e12]
+      - paragraph [ref=e13]: Cricket • All-rounder • Demo City College
+      - paragraph [ref=e14]: Bengaluru, Karnataka, India | Class of 2027
+    - generic [ref=e15]:
+      - complementary [ref=e16]:
+        - generic [ref=e17]:
+          - heading "Athletic Profile" [level=3] [ref=e18]
+          - generic [ref=e19]:
+            - term [ref=e20]: Height
+            - definition [ref=e21]: 178.5 cm
+            - term [ref=e22]: Weight
+            - definition [ref=e23]: 71.2 kg
+            - term [ref=e24]: Position
+            - definition [ref=e25]: All-rounder
+            - term [ref=e26]: School / Club
+            - definition [ref=e27]: Demo City College
+            - term [ref=e28]: Grad Year
+            - definition [ref=e29]: "2027"
+        - generic [ref=e30]:
+          - heading "Recruiting contact" [level=3] [ref=e31]
+          - paragraph [ref=e32]: Recruiting contacts are available to paid Coach and Parent accounts.
+          - link "View plans" [ref=e33] [cursor=pointer]:
+            - /url: http://faast.local/pricing/
+      - generic [ref=e35]:
+        - generic [ref=e36]:
+          - heading "About" [level=2] [ref=e37]
+          - paragraph [ref=e39]: Fictional demo profile for testing the player editor. Right-handed cricket all-rounder and medium-pace bowler. This sample includes both a featured image and gallery images.
+        - generic [ref=e40]:
+          - heading "Highlight Video" [level=2] [ref=e41]
+          - link "https://example.com/demo-player/highlights" [ref=e43] [cursor=pointer]:
+            - /url: https://example.com/demo-player/highlights
+        - generic [ref=e44]:
+          - heading "Photo Gallery" [level=2] [ref=e45]
+          - img "SPP Demo Player – Aryan Test" [ref=e47]
+        - generic [ref=e48]:
+          - heading "Academic Info & Awards" [level=2] [ref=e49]
+          - paragraph [ref=e50]:
+            - strong [ref=e51]: "GPA:"
+            - text: 3.6 / 4.0
+          - paragraph [ref=e52]:
+            - strong [ref=e53]: "SAT / ACT:"
+            - text: SAT 1250 (sample score)
+          - paragraph [ref=e54]: Demo League All-Rounder Award, 2025
+  - separator [ref=e55]
+  - contentinfo [ref=e56]:
+    - paragraph [ref=e57]:
+      - text: Faast is proudly powered by
+      - link "WordPress" [ref=e58] [cursor=pointer]:
+        - /url: https://wordpress.org/
